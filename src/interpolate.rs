@@ -9,6 +9,21 @@ pub trait Interpolate: Clone {
     /// [`crate::ease::Ease::ElasticOut`]). Implementations should gracefully evaluate
     /// these out-of-bounds ratios using standard extrapolation math.
     fn interpolate(&self, target: &Self, ratio: f32) -> Self;
+
+    /// Linearly interpolate between `self` and `target` with 64-bit precision.
+    #[inline]
+    fn interpolate_f64(&self, target: &Self, ratio: f64) -> Self {
+        self.interpolate(target, ratio as f32)
+    }
+
+    /// Compute the maximum absolute displacement magnitude between `self` and `target`.
+    ///
+    /// For scalar values, this represents $|target - self|$. For arrays/vectors,
+    /// this represents the maximum absolute coordinate displacement.
+    #[inline]
+    fn displacement(&self, _target: &Self) -> f64 {
+        1.0
+    }
 }
 
 /// Helper function to linearly interpolate between two values.
@@ -22,12 +37,32 @@ impl Interpolate for f32 {
     fn interpolate(&self, target: &Self, ratio: f32) -> Self {
         self + (target - self) * ratio
     }
+
+    #[inline]
+    fn interpolate_f64(&self, target: &Self, ratio: f64) -> Self {
+        self + (target - self) * (ratio as f32)
+    }
+
+    #[inline]
+    fn displacement(&self, target: &Self) -> f64 {
+        (*target - *self).abs() as f64
+    }
 }
 
 impl Interpolate for f64 {
     #[inline]
     fn interpolate(&self, target: &Self, ratio: f32) -> Self {
         self + (target - self) * (ratio as f64)
+    }
+
+    #[inline]
+    fn interpolate_f64(&self, target: &Self, ratio: f64) -> Self {
+        self + (target - self) * ratio
+    }
+
+    #[inline]
+    fn displacement(&self, target: &Self) -> f64 {
+        (*target - *self).abs()
     }
 }
 
@@ -39,6 +74,27 @@ impl<T: Interpolate, const N: usize> Interpolate for [T; N] {
             result[i] = self[i].interpolate(&target[i], ratio);
         }
         result
+    }
+
+    #[inline]
+    fn interpolate_f64(&self, target: &Self, ratio: f64) -> Self {
+        let mut result = self.clone();
+        for i in 0..N {
+            result[i] = self[i].interpolate_f64(&target[i], ratio);
+        }
+        result
+    }
+
+    #[inline]
+    fn displacement(&self, target: &Self) -> f64 {
+        let mut max_d = 0.0f64;
+        for i in 0..N {
+            let d = self[i].displacement(&target[i]);
+            if d > max_d {
+                max_d = d;
+            }
+        }
+        max_d
     }
 }
 

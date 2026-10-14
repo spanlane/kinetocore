@@ -1,6 +1,9 @@
 use std::time::Duration;
 
+use kinetocore::physics::BoundaryPolicy;
 use kinetocore::prelude::*;
+use kinetocore::spring::SpringConfig;
+use kinetocore::timeline::BoundaryPolicy as TrackBoundaryPolicy;
 
 #[test]
 fn test_boundary_policy_f64_explicit_initial() {
@@ -29,16 +32,16 @@ fn test_boundary_policy_f64_explicit_initial() {
     assert_eq!(compiled.duration(), Duration::from_millis(5000));
 
     // 1. Pre-roll (t < 1.0s): holds initial value -10.0
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(BoundaryPolicy::HoldInitial));
+    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
     assert_eq!(track.sample_at(Duration::ZERO), -10.0);
     assert_eq!(
         track.boundary_at(Duration::from_millis(500)),
-        Some(BoundaryPolicy::HoldInitial)
+        Some(TrackBoundaryPolicy::HoldInitial)
     );
     assert_eq!(track.sample_at(Duration::from_millis(500)), -10.0);
     assert_eq!(
         track.boundary_at(Duration::from_millis(999)),
-        Some(BoundaryPolicy::HoldInitial)
+        Some(TrackBoundaryPolicy::HoldInitial)
     );
     assert_eq!(track.sample_at(Duration::from_millis(999)), -10.0);
 
@@ -54,19 +57,19 @@ fn test_boundary_policy_f64_explicit_initial() {
     // 3. Inter-Clip Gap ((2.0s, 3.5s)): forward-fill holds terminal value of Clip 1 (10.0)
     assert_eq!(
         track.boundary_at(Duration::from_millis(2001)),
-        Some(BoundaryPolicy::ForwardFill)
+        Some(TrackBoundaryPolicy::ForwardFill)
     );
     assert_eq!(track.sample_at(Duration::from_millis(2001)), 10.0);
 
     assert_eq!(
         track.boundary_at(Duration::from_millis(2500)),
-        Some(BoundaryPolicy::ForwardFill)
+        Some(TrackBoundaryPolicy::ForwardFill)
     );
     assert_eq!(track.sample_at(Duration::from_millis(2500)), 10.0);
 
     assert_eq!(
         track.boundary_at(Duration::from_millis(3499)),
-        Some(BoundaryPolicy::ForwardFill)
+        Some(TrackBoundaryPolicy::ForwardFill)
     );
     assert_eq!(track.sample_at(Duration::from_millis(3499)), 10.0);
 
@@ -82,13 +85,13 @@ fn test_boundary_policy_f64_explicit_initial() {
     // 5. Post-roll (t > 5.0s): holds terminal value of last clip (50.0)
     assert_eq!(
         track.boundary_at(Duration::from_millis(5001)),
-        Some(BoundaryPolicy::HoldTerminal)
+        Some(TrackBoundaryPolicy::HoldTerminal)
     );
     assert_eq!(track.sample_at(Duration::from_millis(5001)), 50.0);
 
     assert_eq!(
         track.boundary_at(Duration::from_secs(10)),
-        Some(BoundaryPolicy::HoldTerminal)
+        Some(TrackBoundaryPolicy::HoldTerminal)
     );
     assert_eq!(track.sample_at(Duration::from_secs(10)), 50.0);
 }
@@ -113,7 +116,7 @@ fn test_boundary_policy_f64_inferred_initial() {
     assert_eq!(track.initial_value(), &42.0);
 
     // Pre-roll (t < 0.5s)
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(BoundaryPolicy::HoldInitial));
+    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
     assert_eq!(track.sample_at(Duration::ZERO), 42.0);
     assert_eq!(track.sample_at(Duration::from_millis(250)), 42.0);
 
@@ -123,7 +126,7 @@ fn test_boundary_policy_f64_inferred_initial() {
     // Post-roll (t > 1.5s)
     assert_eq!(
         track.boundary_at(Duration::from_secs(2)),
-        Some(BoundaryPolicy::HoldTerminal)
+        Some(TrackBoundaryPolicy::HoldTerminal)
     );
     assert_eq!(track.sample_at(Duration::from_secs(2)), 100.0);
 }
@@ -150,7 +153,7 @@ fn test_boundary_policy_array_vector_track() {
     let track = timeline.compiled().track::<[f32; 2]>("point").unwrap();
 
     // Pre-roll (t < 1s): returns [1.0, 2.0]
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(BoundaryPolicy::HoldInitial));
+    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
     assert_eq!(timeline.sample_at::<[f32; 2]>("point", Duration::ZERO), Some([1.0, 2.0]));
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("point", Duration::from_millis(500)),
@@ -170,7 +173,7 @@ fn test_boundary_policy_array_vector_track() {
     // Gap ((2s, 4s)): forward-fills [30.0, 40.0]
     assert_eq!(
         track.boundary_at(Duration::from_secs(3)),
-        Some(BoundaryPolicy::ForwardFill)
+        Some(TrackBoundaryPolicy::ForwardFill)
     );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("point", Duration::from_secs(3)),
@@ -187,7 +190,7 @@ fn test_boundary_policy_array_vector_track() {
     // Post-roll (t > 5s): holds [50.0, 60.0]
     assert_eq!(
         track.boundary_at(Duration::from_secs(6)),
-        Some(BoundaryPolicy::HoldTerminal)
+        Some(TrackBoundaryPolicy::HoldTerminal)
     );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("point", Duration::from_secs(6)),
@@ -267,3 +270,74 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
         Some([100.0, 200.0])
     );
 }
+
+// ---------------------------------------------------------------------------
+// Physics BoundaryPolicy Tests (kinetocore::physics::BoundaryPolicy)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn test_physics_boundary_policy_clamp() {
+    let policy = BoundaryPolicy::Clamp {
+        min: -100.0,
+        max: 200.0,
+    };
+
+    assert_eq!(policy.bounds(), Some((-100.0, 200.0)));
+    assert_eq!(policy.clamp_position(50.0), 50.0);
+    assert_eq!(policy.clamp_position(-100.0), -100.0);
+    assert_eq!(policy.clamp_position(200.0), 200.0);
+    assert_eq!(policy.clamp_position(-150.0), -100.0);
+    assert_eq!(policy.clamp_position(350.0), 200.0);
+}
+
+#[test]
+fn test_physics_boundary_policy_none_unconstrained() {
+    let policy = BoundaryPolicy::None;
+    assert_eq!(policy.bounds(), None);
+    assert_eq!(policy.clamp_position(-9999.0), -9999.0);
+    assert_eq!(policy.clamp_position(0.0), 0.0);
+    assert_eq!(policy.clamp_position(9999.0), 9999.0);
+}
+
+#[test]
+fn test_physics_boundary_policy_bounce() {
+    let spring = SpringConfig::default();
+    let policy = BoundaryPolicy::Bounce {
+        min: 0.0,
+        max: 500.0,
+        spring,
+        overdrag_elasticity: 0.35,
+    };
+
+    assert_eq!(policy.bounds(), Some((0.0, 500.0)));
+    assert_eq!(policy.clamp_position(250.0), 250.0);
+    assert_eq!(policy.clamp_position(-50.0), 0.0);
+    assert_eq!(policy.clamp_position(600.0), 500.0);
+}
+
+#[test]
+fn test_physics_boundary_overdrag_elasticity_resistance() {
+    let min = 0.0;
+    let max = 1000.0;
+    let elasticity = 0.35;
+
+    // Inside bounds: untouched
+    assert_eq!(apply_overdrag(0.0, min, max, elasticity), 0.0);
+    assert_eq!(apply_overdrag(500.0, min, max, elasticity), 500.0);
+    assert_eq!(apply_overdrag(1000.0, min, max, elasticity), 1000.0);
+
+    // Below min: overdrag scaled by elasticity factor
+    // pos = -100.0 => 0.0 + (-100.0) * 0.35 = -35.0
+    let damped_below = apply_overdrag(-100.0, min, max, elasticity);
+    assert!((damped_below - (-35.0)).abs() < 1e-9);
+
+    // Above max: overdrag scaled by elasticity factor
+    // pos = 1200.0 => 1000.0 + (200.0) * 0.35 = 1070.0
+    let damped_above = apply_overdrag(1200.0, min, max, elasticity);
+    assert!((damped_above - 1070.0).abs() < 1e-9);
+
+    // Associated function call parity
+    let assoc = BoundaryPolicy::apply_overdrag(-200.0, min, max, elasticity);
+    assert!((assoc - (-70.0)).abs() < 1e-9);
+}
+

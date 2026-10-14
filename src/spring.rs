@@ -238,6 +238,13 @@ impl Spring {
         self.sample(t).velocity
     }
 
+    /// Sample the instantaneous kinematic state at duration `t`.
+    #[inline]
+    pub fn sample_kinematic_state(&self, t: Duration) -> crate::physics::state::KinematicState {
+        let state = self.sample(t);
+        crate::physics::state::KinematicState::new(state.position, state.velocity, t)
+    }
+
     /// Sample the spring state at time `t` in seconds using exact closed-form analytical solutions.
     pub fn sample_secs(&self, t: f64) -> SpringState {
         if t <= 0.0 {
@@ -356,119 +363,415 @@ impl Spring {
 
     /// Estimate the settle duration of the spring using custom thresholds.
     pub fn settle_duration_with_thresholds(&self, eps_x: f64, eps_v: f64) -> Option<Duration> {
-        let secs = self.settle_duration_secs_with_thresholds(eps_x, eps_v)?;
-        Some(Duration::from_secs_f64(secs))
-    }
-
-    /// Estimate the settle duration in seconds using custom thresholds.
-    pub fn settle_duration_secs_with_thresholds(&self, eps_x: f64, eps_v: f64) -> Option<f64> {
-        // If undamped (c = 0), settle duration does not exist (unless already at target with v=0).
         if self.config.damping == 0.0 {
             let y0 = (self.initial_position - self.target_position).abs();
             let v0 = self.initial_velocity.abs();
             if y0 <= eps_x && v0 <= eps_v {
-                return Some(0.0);
+                return Some(Duration::ZERO);
             }
             return None;
         }
-
-        let y0 = self.initial_position - self.target_position;
-        let v0 = self.initial_velocity;
-
-        // Check if already settled at t = 0
-        if y0.abs() <= eps_x && v0.abs() <= eps_v {
-            return Some(0.0);
-        }
-
-        // Derive an analytical upper bound t_max based on decay rate
-        let w0 = self.omega_0;
-        let zeta = self.zeta;
-
-        let gamma = match self.regime {
-            DampingRegime::Underdamped => zeta * w0,
-            DampingRegime::CriticallyDamped => w0,
-            DampingRegime::Overdamped => w0 * (zeta - (zeta * zeta - 1.0).sqrt()),
-        };
-
-        if gamma <= 0.0 {
-            return None;
-        }
-
-        // Estimate amplitude bounds to form t_max upper bound
-        let t_max = match self.regime {
-            DampingRegime::Underdamped => {
-                let wd = w0 * (1.0 - zeta * zeta).sqrt();
-                // Avoid division by zero if wd is extremely small
-                let ax = if wd > 1e-12 {
-                    (y0 * y0 + ((v0 + zeta * w0 * y0) / wd).powi(2)).sqrt()
-                } else {
-                    y0.abs()
-                };
-                let av = if wd > 1e-12 {
-                    (v0 * v0 + ((w0 * w0 * y0 + zeta * w0 * v0) / wd).powi(2)).sqrt()
-                } else {
-                    v0.abs()
-                };
-
-                let t_x = if ax > eps_x { (ax / eps_x).ln() / gamma } else { 0.0 };
-                let t_v = if av > eps_v { (av / eps_v).ln() / gamma } else { 0.0 };
-                t_x.max(t_v).max(0.0) + 1.0
-            }
-            DampingRegime::CriticallyDamped | DampingRegime::Overdamped => {
-                // For critically damped / overdamped: x(t) = e^(-gamma * t) * (y0 + (v0 + w0 y0) t)
-                // To bound safely, take a slightly larger multiplier or solve peak envelope.
-                let peak_val = y0.abs() + (v0.abs() / (gamma * 0.5 + 1e-6)).abs();
-                let t_approx = if peak_val > eps_x {
-                    // Include extra headroom for linear t factor in e^(-gamma * t) * t
-                    (peak_val / eps_x).ln() / (gamma * 0.5)
-                } else {
-                    0.0
-                };
-                t_approx.max(2.0)
-            }
-        };
-
-        // Clamp t_max to a safe maximum (e.g. 60.0s)
-        let t_max = t_max.min(60.0);
-
-        // If even at t_max it's not settled, return None (or t_max if close)
-        if !self.is_settled_with_thresholds(Duration::from_secs_f64(t_max), eps_x, eps_v) {
-            // Try larger if needed or return None
-            if t_max >= 60.0 {
-                return None;
-            }
-        }
-
-        // Refine via backward search / binary search from 0.0 to t_max
-        // Find the exact transition time T where for all t >= T, settled is true.
-        // We can do a coarse backward scan with step min(0.01, 0.1 / w0), then binary search.
-        let step = (0.01_f64.min(0.1 / w0)).max(1e-4);
-        let mut t_found = t_max;
-        let mut t_curr = t_max;
-
-        while t_curr >= 0.0 {
-            if self.is_settled_with_thresholds(Duration::from_secs_f64(t_curr), eps_x, eps_v) {
-                t_found = t_curr;
-                t_curr -= step;
-            } else {
-                break;
-            }
-        }
-
-        // Binary search between t_found and t_found + step for higher precision (within 0.1ms)
-        let mut low = (t_found - step).max(0.0);
-        let mut high = t_found;
-        for _ in 0..15 {
-            let mid = 0.5 * (low + high);
-            if self.is_settled_with_thresholds(Duration::from_secs_f64(mid), eps_x, eps_v) {
-                high = mid;
-            } else {
-                low = mid;
-            }
-        }
-
-        Some(high)
+        let dur = estimate_settle_duration(
+            &self.config,
+            self.initial_position - self.target_position,
+            self.initial_velocity,
+            eps_x,
+            eps_v,
+        );
+        Some(dur)
     }
+
+    /// Estimate the settle duration in seconds using custom thresholds.
+    #[inline]
+    pub fn settle_duration_secs_with_thresholds(&self, eps_x: f64, eps_v: f64) -> Option<f64> {
+        let dur = self.settle_duration_with_thresholds(eps_x, eps_v)?;
+        Some(dur.as_secs_f64())
+    }
+}
+
+/// Conservative analytical settle duration estimation with bracketed bisection refinement.
+///
+/// Computes the exact duration until both $|x(t)| \le \epsilon_p$ and $|\dot{x}(t)| \le \epsilon_v$
+/// for all subsequent time across underdamped, critically damped, and overdamped regimes.
+///
+/// Zero frame stepping or trial playback. Pure closed-form analytical solution with
+/// bounded bisection refinement.
+pub fn estimate_settle_duration(
+    config: &SpringConfig,
+    initial_displacement: f64,
+    initial_velocity: f64,
+    position_epsilon: f64,
+    velocity_epsilon: f64,
+) -> Duration {
+    let y0 = initial_displacement;
+    let v0 = initial_velocity;
+    let eps_p = position_epsilon.abs().max(1e-12);
+    let eps_v = velocity_epsilon.abs().max(1e-12);
+
+    if config.damping <= 0.0 {
+        if y0.abs() <= eps_p && v0.abs() <= eps_v {
+            return Duration::ZERO;
+        }
+        return Duration::MAX;
+    }
+
+    let m = config.mass;
+    let k = config.stiffness;
+    let c = config.damping;
+    let w0 = (k / m).sqrt();
+    let zeta = c / (2.0 * (m * k).sqrt());
+
+    if (zeta - 1.0).abs() <= Spring::NEAR_CRITICAL_EPSILON {
+        estimate_critically_damped(w0, y0, v0, eps_p, eps_v)
+    } else if zeta < 1.0 {
+        estimate_underdamped(w0, zeta, y0, v0, eps_p, eps_v)
+    } else {
+        estimate_overdamped(w0, zeta, y0, v0, eps_p, eps_v)
+    }
+}
+
+fn sample_underdamped(w0: f64, zeta: f64, wd: f64, y0: f64, v0: f64, t: f64) -> (f64, f64) {
+    if t <= 0.0 {
+        return (y0, v0);
+    }
+    let e_term = (-zeta * w0 * t).exp();
+    let cos_t = (wd * t).cos();
+    let sin_t = (wd * t).sin();
+    let y = e_term * (y0 * cos_t + ((v0 + zeta * w0 * y0) / wd) * sin_t);
+    let v = e_term * (v0 * cos_t - ((w0 * w0 * y0 + zeta * w0 * v0) / wd) * sin_t);
+    (y, v)
+}
+
+fn estimate_underdamped(w0: f64, zeta: f64, y0: f64, v0: f64, eps_p: f64, eps_v: f64) -> Duration {
+    let wd = w0 * (1.0 - zeta * zeta).sqrt();
+    let gamma = zeta * w0;
+
+    let s_y = (v0 + gamma * y0) / wd;
+    let r_y = (y0 * y0 + s_y * s_y).sqrt();
+    let phi_y = s_y.atan2(y0);
+
+    let s_v = -(w0 * w0 * y0 + gamma * v0) / wd;
+    let r_v = (v0 * v0 + s_v * s_v).sqrt();
+    let phi_v = s_v.atan2(v0);
+
+    let psi = (-gamma / wd).atan();
+    let alpha_ext = (1.0 - zeta * zeta).sqrt();
+
+    // 1. Position crossing refinement
+    let peak_factor_y = r_y * alpha_ext;
+    let t_y_exit = if peak_factor_y <= eps_p {
+        if y0.abs() > eps_p {
+            let k0 = (-(phi_y + psi) / std::f64::consts::PI).ceil() as i64;
+            let mut t_first = (phi_y + psi + (k0 as f64) * std::f64::consts::PI) / wd;
+            if t_first <= 0.0 {
+                t_first = (phi_y + psi + ((k0 + 1) as f64) * std::f64::consts::PI) / wd;
+            }
+            let mut low = 0.0;
+            let mut high = t_first;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                let (y, _) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                if y.abs() <= eps_p {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            high
+        } else {
+            0.0
+        }
+    } else {
+        let t_cutoff = (peak_factor_y / eps_p).ln() / gamma;
+        let mut k = ((wd * t_cutoff - (phi_y + psi)) / std::f64::consts::PI).floor() as i64;
+        let mut t_peak = (phi_y + psi + (k as f64) * std::f64::consts::PI) / wd;
+
+        while t_peak >= 0.0 && sample_underdamped(w0, zeta, wd, y0, v0, t_peak).0.abs() <= eps_p {
+            k -= 1;
+            t_peak = (phi_y + psi + (k as f64) * std::f64::consts::PI) / wd;
+        }
+        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd).0.abs() > eps_p {
+            k += 1;
+            t_peak = (phi_y + psi + (k as f64) * std::f64::consts::PI) / wd;
+        }
+
+        if t_peak < 0.0 {
+            if y0.abs() > eps_p {
+                let k0 = (-(phi_y + psi) / std::f64::consts::PI).ceil() as i64;
+                let mut t_first = (phi_y + psi + (k0 as f64) * std::f64::consts::PI) / wd;
+                if t_first <= 0.0 {
+                    t_first = (phi_y + psi + ((k0 + 1) as f64) * std::f64::consts::PI) / wd;
+                }
+                let mut low = 0.0;
+                let mut high = t_first;
+                for _ in 0..40 {
+                    let mid = 0.5 * (low + high);
+                    let (y, _) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                    if y.abs() <= eps_p {
+                        high = mid;
+                    } else {
+                        low = mid;
+                    }
+                }
+                high
+            } else {
+                0.0
+            }
+        } else {
+            let t_next = t_peak + std::f64::consts::PI / wd;
+            let mut low = t_peak;
+            let mut high = t_next;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                let (y, _) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                if y.abs() <= eps_p {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            high
+        }
+    };
+
+    // 2. Velocity crossing refinement
+    let peak_factor_v = r_v * alpha_ext;
+    let t_v_exit = if peak_factor_v <= eps_v {
+        if v0.abs() > eps_v {
+            let k0 = (-(phi_v + psi) / std::f64::consts::PI).ceil() as i64;
+            let mut t_first = (phi_v + psi + (k0 as f64) * std::f64::consts::PI) / wd;
+            if t_first <= 0.0 {
+                t_first = (phi_v + psi + ((k0 + 1) as f64) * std::f64::consts::PI) / wd;
+            }
+            let mut low = 0.0;
+            let mut high = t_first;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                let (_, v) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                if v.abs() <= eps_v {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            high
+        } else {
+            0.0
+        }
+    } else {
+        let t_cutoff = (peak_factor_v / eps_v).ln() / gamma;
+        let mut k = ((wd * t_cutoff - (phi_v + psi)) / std::f64::consts::PI).floor() as i64;
+        let mut t_peak = (phi_v + psi + (k as f64) * std::f64::consts::PI) / wd;
+
+        while t_peak >= 0.0 && sample_underdamped(w0, zeta, wd, y0, v0, t_peak).1.abs() <= eps_v {
+            k -= 1;
+            t_peak = (phi_v + psi + (k as f64) * std::f64::consts::PI) / wd;
+        }
+        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd).1.abs() > eps_v {
+            k += 1;
+            t_peak = (phi_v + psi + (k as f64) * std::f64::consts::PI) / wd;
+        }
+
+        if t_peak < 0.0 {
+            if v0.abs() > eps_v {
+                let k0 = (-(phi_v + psi) / std::f64::consts::PI).ceil() as i64;
+                let mut t_first = (phi_v + psi + (k0 as f64) * std::f64::consts::PI) / wd;
+                if t_first <= 0.0 {
+                    t_first = (phi_v + psi + ((k0 + 1) as f64) * std::f64::consts::PI) / wd;
+                }
+                let mut low = 0.0;
+                let mut high = t_first;
+                for _ in 0..40 {
+                    let mid = 0.5 * (low + high);
+                    let (_, v) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                    if v.abs() <= eps_v {
+                        high = mid;
+                    } else {
+                        low = mid;
+                    }
+                }
+                high
+            } else {
+                0.0
+            }
+        } else {
+            let t_next = t_peak + std::f64::consts::PI / wd;
+            let mut low = t_peak;
+            let mut high = t_next;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                let (_, v) = sample_underdamped(w0, zeta, wd, y0, v0, mid);
+                if v.abs() <= eps_v {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            high
+        }
+    };
+
+    let t_settle = t_y_exit.max(t_v_exit);
+    let mut dur = Duration::from_secs_f64(t_settle);
+    let (y, v) = sample_underdamped(w0, zeta, wd, y0, v0, dur.as_secs_f64());
+    if y.abs() > eps_p || v.abs() > eps_v {
+        dur += Duration::from_nanos(1);
+    }
+    dur
+}
+
+fn sample_critically_damped(w0: f64, y0: f64, v0: f64, t: f64) -> (f64, f64) {
+    if t <= 0.0 {
+        return (y0, v0);
+    }
+    let e_term = (-w0 * t).exp();
+    let term = y0 + (v0 + w0 * y0) * t;
+    let y = e_term * term;
+    let v = e_term * (v0 - w0 * (v0 + w0 * y0) * t);
+    (y, v)
+}
+
+fn estimate_critically_damped(w0: f64, y0: f64, v0: f64, eps_p: f64, eps_v: f64) -> Duration {
+    let c1 = y0;
+    let c2 = v0 + w0 * y0;
+    let beta = w0 / 2.0;
+
+    let k_y = c1.abs() + c2.abs() / (beta * std::f64::consts::E);
+    let k_v = v0.abs() + (w0 * c2).abs() / (beta * std::f64::consts::E);
+
+    let t_y_bound = if k_y > eps_p { (k_y / eps_p).ln() / beta } else { 0.0 };
+    let t_v_bound = if k_v > eps_v { (k_v / eps_v).ln() / beta } else { 0.0 };
+    let mut t_bound = t_y_bound.max(t_v_bound);
+
+    let mut pts = vec![0.0];
+    if c2.abs() > 1e-12 {
+        let t_ext_y = v0 / (w0 * c2);
+        if t_ext_y > 0.0 {
+            t_bound = t_bound.max(t_ext_y + 0.1);
+            pts.push(t_ext_y);
+        }
+        let t_ext_v = (2.0 * v0 + w0 * y0) / (w0 * c2);
+        if t_ext_v > 0.0 {
+            t_bound = t_bound.max(t_ext_v + 0.1);
+            pts.push(t_ext_v);
+        }
+    }
+    pts.push(t_bound);
+    pts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    pts.dedup();
+
+    let is_settled = |t: f64| -> bool {
+        let (y, v) = sample_critically_damped(w0, y0, v0, t);
+        y.abs() <= eps_p && v.abs() <= eps_v
+    };
+
+    let mut t_settle = 0.0;
+    for i in (0..pts.len() - 1).rev() {
+        let t_a = pts[i];
+        let t_b = pts[i + 1];
+        if !is_settled(t_a) {
+            let mut low = t_a;
+            let mut high = t_b;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                if is_settled(mid) {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            t_settle = high;
+            break;
+        }
+    }
+
+    let mut dur = Duration::from_secs_f64(t_settle);
+    if !is_settled(dur.as_secs_f64()) {
+        dur += Duration::from_nanos(1);
+    }
+    dur
+}
+
+fn sample_overdamped(w0: f64, zeta: f64, y0: f64, v0: f64, t: f64) -> (f64, f64) {
+    if t <= 0.0 {
+        return (y0, v0);
+    }
+    let wd_prime = w0 * (zeta * zeta - 1.0).sqrt();
+    let e_term = (-zeta * w0 * t).exp();
+    let c1 = y0;
+    let c2 = (v0 + zeta * w0 * y0) / wd_prime;
+    let cosh_term = (wd_prime * t).cosh();
+    let sinh_term = (wd_prime * t).sinh();
+
+    let y = e_term * (c1 * cosh_term + c2 * sinh_term);
+    let v = e_term * ((c2 * wd_prime - zeta * w0 * c1) * cosh_term + (c1 * wd_prime - zeta * w0 * c2) * sinh_term);
+    (y, v)
+}
+
+fn estimate_overdamped(w0: f64, zeta: f64, y0: f64, v0: f64, eps_p: f64, eps_v: f64) -> Duration {
+    let wd_prime = w0 * (zeta * zeta - 1.0).sqrt();
+    let gamma1 = w0 * (zeta - (zeta * zeta - 1.0).sqrt());
+    let gamma2 = w0 * (zeta + (zeta * zeta - 1.0).sqrt());
+
+    let c1 = (v0 + gamma2 * y0) / (2.0 * wd_prime);
+    let c2 = (-v0 - gamma1 * y0) / (2.0 * wd_prime);
+
+    let k_y = c1.abs() + c2.abs();
+    let k_v = (gamma1 * c1).abs() + (gamma2 * c2).abs();
+
+    let t_y_bound = if k_y > eps_p { (k_y / eps_p).ln() / gamma1 } else { 0.0 };
+    let t_v_bound = if k_v > eps_v { (k_v / eps_v).ln() / gamma1 } else { 0.0 };
+    let mut t_bound = t_y_bound.max(t_v_bound);
+
+    let mut pts = vec![0.0];
+    if (gamma1 * c1).abs() > 1e-12 {
+        let val_y = -(gamma2 * c2) / (gamma1 * c1);
+        if val_y > 1.0 {
+            let t_ext_y = val_y.ln() / (2.0 * wd_prime);
+            t_bound = t_bound.max(t_ext_y + 0.1);
+            pts.push(t_ext_y);
+        }
+        let val_v = -(gamma2 * gamma2 * c2) / (gamma1 * gamma1 * c1);
+        if val_v > 1.0 {
+            let t_ext_v = val_v.ln() / (2.0 * wd_prime);
+            t_bound = t_bound.max(t_ext_v + 0.1);
+            pts.push(t_ext_v);
+        }
+    }
+    pts.push(t_bound);
+    pts.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    pts.dedup();
+
+    let is_settled = |t: f64| -> bool {
+        let (y, v) = sample_overdamped(w0, zeta, y0, v0, t);
+        y.abs() <= eps_p && v.abs() <= eps_v
+    };
+
+    let mut t_settle = 0.0;
+    for i in (0..pts.len() - 1).rev() {
+        let t_a = pts[i];
+        let t_b = pts[i + 1];
+        if !is_settled(t_a) {
+            let mut low = t_a;
+            let mut high = t_b;
+            for _ in 0..40 {
+                let mid = 0.5 * (low + high);
+                if is_settled(mid) {
+                    high = mid;
+                } else {
+                    low = mid;
+                }
+            }
+            t_settle = high;
+            break;
+        }
+    }
+
+    let mut dur = Duration::from_secs_f64(t_settle);
+    if !is_settled(dur.as_secs_f64()) {
+        dur += Duration::from_nanos(1);
+    }
+    dur
 }
 
 #[cfg(test)]

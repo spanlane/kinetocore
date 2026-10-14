@@ -138,6 +138,27 @@ impl Ease {
             Ease::BounceInOut => Bounce::ease_in_out(ratio, B, C, D),
         }
     }
+
+    /// Evaluate the first derivative (slope / rate of change) of the easing curve at `ratio`.
+    ///
+    /// For linear easing, returns `1.0`.
+    /// For non-linear curves, evaluates using high-precision finite differences
+    /// with boundary protection.
+    pub fn derivative(&self, ratio: f32) -> f32 {
+        if matches!(self, Ease::Linear) {
+            return 1.0;
+        }
+
+        const EPS: f32 = 1e-4;
+        let r = ratio.clamp(0.0, 1.0);
+        if r <= EPS {
+            (self.sample(r + EPS) - self.sample(r)) / EPS
+        } else if r >= 1.0 - EPS {
+            (self.sample(r) - self.sample(r - EPS)) / EPS
+        } else {
+            (self.sample(r + EPS) - self.sample(r - EPS)) / (2.0 * EPS)
+        }
+    }
 }
 
 #[cfg(test)]

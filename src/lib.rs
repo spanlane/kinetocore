@@ -24,6 +24,7 @@ pub mod clock;
 pub mod direction;
 pub mod ease;
 pub mod interpolate;
+pub mod physics;
 pub mod prelude;
 pub mod repeat;
 pub mod spring;
@@ -37,14 +38,23 @@ pub use clock::{AnimClock, ClockState};
 pub use direction::PlaybackDirection;
 pub use ease::Ease;
 pub use interpolate::{lerp, Interpolate};
+pub use physics::{
+    apply_overdrag, BoundaryPolicy as PhysicsBoundaryPolicy, handoff_to_inertia, handoff_to_inertia_snapped,
+    handoff_to_inertia_with_target, handoff_to_spring, handoff_to_spring_clip, InertiaConfig,
+    InertiaContinuation, InterruptionOutcome, InterruptionPolicy, KinematicSampleBuffer,
+    KinematicState, SnapPolicy,
+};
 pub use repeat::{RepeatCount, RepeatStrategy};
-pub use spring::{DampingRegime, Spring, SpringConfig, SpringError, SpringState};
+pub use spring::{
+    estimate_settle_duration, DampingRegime, Spring, SpringConfig, SpringError, SpringState,
+};
 pub use state::TweenEndpoints;
 pub use target::{IntoTargetSampler, Target, TargetSampler};
 pub use timeline::{
-    validate_keyframes, BoundaryPolicy, Clip, ClipKind, CompiledTimeline, CompiledTrack,
-    InstantClipKind, Keyframe, OffsetSign, Position, SignedDuration, SpannedClipKind, Timeline,
-    TimelineBuilder, TimelineError, TimelineTransport, TrackBuilder, TrackSampler, TransportState,
+    sample_spring_clip, validate_keyframes, BoundaryPolicy, Clip, ClipKind, CompiledTimeline,
+    CompiledTrack, InstantClipKind, Keyframe, OffsetSign, Position, SignedDuration, SpannedClipKind,
+    SpringClipEnd, Timeline, TimelineBuilder, TimelineError, TimelineTransport, TrackBoundaryPolicy,
+    TrackBuilder, TrackSampler, TransportState,
 };
 pub use tween::Tween;
 

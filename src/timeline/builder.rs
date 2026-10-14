@@ -7,32 +7,103 @@ use std::time::Duration;
 
 use crate::ease::Ease;
 use crate::interpolate::Interpolate;
-use crate::timeline::clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind};
+use crate::spring::SpringConfig;
+use crate::timeline::clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 use crate::timeline::compiled::{AnyCompiledTrack, CompiledTimeline, CompiledTrack};
 use crate::timeline::error::TimelineError;
 use crate::timeline::keyframe::{validate_keyframes, Keyframe};
 use crate::timeline::position::Position;
 
-trait ErasedClipAuthoring: Send + Sync {
+/// Type-erased authoring representation of a timeline clip.
+pub trait ErasedClipAuthoring: Send + Sync {
+    /// Return the name of the target track channel.
     fn track_name(&self) -> &str;
+    /// Return the authored position reference.
     fn position(&self) -> &Position;
+    /// Return the resolved or authored duration of the clip.
     fn duration(&self) -> Duration;
+    /// Update the authored duration of the clip.
+    fn set_duration(&mut self, duration: Duration);
+    /// Resolve analytical durations (such as spring settling times).
+    fn resolve_duration(&mut self);
+    /// Validate clip boundaries and parameter configurations.
     fn validate(&self) -> Result<(), TimelineError>;
+    /// Return the TypeId of the channel's target value.
     fn track_type_id(&self) -> TypeId;
+    /// Return the human-readable type name of the channel.
     fn track_type_name(&self) -> &'static str;
+    /// Create a type-erased track builder suitable for this clip.
     fn create_track_builder(&self) -> Box<dyn ErasedTrackBuilder>;
+    /// Build the concrete typed clip instance.
     fn build_clip(
         self: Box<Self>,
         id: usize,
         start_time: Duration,
     ) -> Box<dyn std::any::Any + Send + Sync>;
+    /// Clone this erased authoring container.
+    fn clone_box(&self) -> Box<dyn ErasedClipAuthoring>;
+    /// Downcast reference to concrete any.
+    fn as_any(&self) -> &dyn std::any::Any;
+    /// Downcast mutable reference to concrete any.
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+    /// Return the authored clip identifier.
+    fn clip_id(&self) -> u64;
+    /// Set the authored clip identifier.
+    fn set_clip_id(&mut self, id: u64);
 }
 
-struct TypedClipAuthoring<T: Interpolate + Send + Sync + 'static> {
-    track: String,
-    position: Position,
-    duration: Duration,
-    kind: ClipKind<T>,
+impl Clone for Box<dyn ErasedClipAuthoring> {
+    fn clone(&self) -> Self {
+        self.clone_box()
+    }
+}
+
+/// Strongly typed authoring representation of a clip targeting channel type `T`.
+pub struct TypedClipAuthoring<T: Interpolate + Send + Sync + 'static> {
+    /// Unique authoring identifier.
+    pub id: u64,
+    /// Target track channel name.
+    pub track: String,
+    /// Placement position in timeline space.
+    pub position: Position,
+    /// Duration of the clip.
+    pub duration: Duration,
+    /// Kind and parameters of the clip.
+    pub kind: ClipKind<T>,
+}
+
+impl<T: Interpolate + Send + Sync + 'static> TypedClipAuthoring<T> {
+    /// Create a new typed clip authoring definition.
+    pub fn new(
+        track: impl Into<String>,
+        position: Position,
+        duration: Duration,
+        kind: ClipKind<T>,
+    ) -> Self {
+        Self {
+            id: 0,
+            track: track.into(),
+            position,
+            duration,
+            kind,
+        }
+    }
+
+    /// Set the authoring clip identifier.
+    pub fn with_id(mut self, id: u64) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// Update the authored position reference.
+    pub fn set_position(&mut self, position: Position) {
+        self.position = position;
+    }
+
+    /// Update the authored clip duration.
+    pub fn set_duration(&mut self, duration: Duration) {
+        self.duration = duration;
+    }
 }
 
 impl<T: Interpolate + Send + Sync + 'static> ErasedClipAuthoring for TypedClipAuthoring<T> {
@@ -48,6 +119,40 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedClipAuthoring for TypedClipAu
         self.duration
     }
 
+    fn set_duration(&mut self, duration: Duration) {
+        self.duration = duration;
+    }
+
+    fn resolve_duration(&mut self) {
+        if let ClipKind::Spanned(SpannedClipKind::Spring {
+            from,
+            to,
+            config,
+            end_policy,
+        }) = &self.kind
+        {
+            match end_policy {
+                SpringClipEnd::Fixed(d) => {
+                    self.duration = *d;
+                }
+                SpringClipEnd::Settled {
+                    position_epsilon,
+                    velocity_epsilon,
+                } => {
+                    let disp = from.displacement(to);
+                    let d = crate::spring::estimate_settle_duration(
+                        config,
+                        disp,
+                        0.0,
+                        *position_epsilon,
+                        *velocity_epsilon,
+                    );
+                    self.duration = d.max(Duration::from_micros(1));
+                }
+            }
+        }
+    }
+
     fn validate(&self) -> Result<(), TimelineError> {
         match &self.kind {
             ClipKind::Instant(_) => Ok(()),
@@ -57,8 +162,28 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedClipAuthoring for TypedClipAu
                         "spanned clip duration must be greater than zero".into(),
                     ));
                 }
-                if let SpannedClipKind::Keyframes { keyframes } = spanned {
-                    validate_keyframes(keyframes)?;
+                match spanned {
+                    SpannedClipKind::Keyframes { keyframes } => {
+                        validate_keyframes(keyframes)?;
+                    }
+                    SpannedClipKind::Spring { config, .. } => {
+                        if config.mass <= 0.0 || config.mass.is_nan() {
+                            return Err(TimelineError::InvalidPosition(format!(
+                                "invalid spring mass: {}", config.mass
+                            )));
+                        }
+                        if config.stiffness <= 0.0 || config.stiffness.is_nan() {
+                            return Err(TimelineError::InvalidPosition(format!(
+                                "invalid spring stiffness: {}", config.stiffness
+                            )));
+                        }
+                        if config.damping < 0.0 || config.damping.is_nan() {
+                            return Err(TimelineError::InvalidPosition(format!(
+                                "invalid spring damping: {}", config.damping
+                            )));
+                        }
+                    }
+                    _ => {}
                 }
                 Ok(())
             }
@@ -86,21 +211,54 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedClipAuthoring for TypedClipAu
         id: usize,
         start_time: Duration,
     ) -> Box<dyn std::any::Any + Send + Sync> {
+        let actual_id = if self.id != 0 { self.id as usize } else { id };
         let clip = Clip {
-            id,
+            id: actual_id,
             start_time,
             duration: self.duration,
             kind: self.kind,
         };
         Box::new(clip)
     }
+
+    fn clone_box(&self) -> Box<dyn ErasedClipAuthoring> {
+        Box::new(Self {
+            id: self.id,
+            track: self.track.clone(),
+            position: self.position.clone(),
+            duration: self.duration,
+            kind: self.kind.clone(),
+        })
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn clip_id(&self) -> u64 {
+        self.id
+    }
+
+    fn set_clip_id(&mut self, id: u64) {
+        self.id = id;
+    }
 }
 
-trait ErasedTrackBuilder: Send + Sync {
+/// Type-erased track builder used during timeline compilation.
+pub trait ErasedTrackBuilder: Send + Sync {
+    /// Return the TypeId of the channel's target value.
     fn track_type_id(&self) -> TypeId;
+    /// Return the human-readable type name of the channel.
     fn track_type_name(&self) -> &'static str;
+    /// Set the type-erased initial value for this track.
     fn set_erased_initial_value(&mut self, val_box: Box<dyn std::any::Any + Send + Sync>);
+    /// Append a type-erased clip to this track.
     fn add_erased_clip(&mut self, clip_box: Box<dyn std::any::Any + Send + Sync>);
+    /// Compile the track into an immutable erased compiled track.
     fn compile_track(
         self: Box<Self>,
         track_duration: Duration,
@@ -181,18 +339,41 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedTrackBuilder for TypedTrackBu
     }
 }
 
-enum AuthoringCommand {
+/// Command representing an authored clip or synchronization label in a track.
+#[derive(Clone)]
+pub enum AuthoringCommand {
+    /// Named synchronization label marker.
     Label {
+        /// Name of the label.
         name: String,
+        /// Placement position in timeline space.
         position: Position,
     },
+    /// Authored timeline clip.
     Clip(Box<dyn ErasedClipAuthoring>),
+}
+
+impl AuthoringCommand {
+    /// Return the clip ID if this command is a clip.
+    pub fn clip_id(&self) -> Option<u64> {
+        match self {
+            Self::Clip(c) => Some(c.clip_id()),
+            Self::Label { .. } => None,
+        }
+    }
+
+    /// Set the clip ID if this command is a clip.
+    pub fn set_clip_id(&mut self, id: u64) {
+        if let Self::Clip(c) = self {
+            c.set_clip_id(id);
+        }
+    }
 }
 
 /// Declarative builder for authoring multi-track timeline choreographies.
 #[derive(Default)]
 pub struct TimelineBuilder {
-    commands: Vec<AuthoringCommand>,
+    pub(crate) commands: Vec<AuthoringCommand>,
     initial_values: HashMap<String, (Box<dyn std::any::Any + Send + Sync>, TypeId, &'static str)>,
 }
 
@@ -250,12 +431,12 @@ impl TimelineBuilder {
         duration: Duration,
         kind: ClipKind<T>,
     ) -> &mut Self {
-        let authoring = TypedClipAuthoring {
-            track: track.into(),
-            position: position.into(),
+        let authoring = TypedClipAuthoring::new(
+            track,
+            position.into(),
             duration,
             kind,
-        };
+        );
         self.commands
             .push(AuthoringCommand::Clip(Box::new(authoring)));
         self
@@ -323,6 +504,29 @@ impl TimelineBuilder {
             position,
             duration,
             ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }),
+        )
+    }
+
+    /// Add an analytical spring clip interpolating between `from` and `to`.
+    pub fn spring<T: Interpolate + Send + Sync + 'static>(
+        &mut self,
+        track: impl Into<String>,
+        from: T,
+        to: T,
+        config: SpringConfig,
+        end_policy: SpringClipEnd,
+        position: impl Into<Position>,
+    ) -> &mut Self {
+        self.add_clip(
+            track,
+            position,
+            Duration::ZERO,
+            ClipKind::Spanned(SpannedClipKind::Spring {
+                from,
+                to,
+                config,
+                end_policy,
+            }),
         )
     }
 
@@ -409,7 +613,8 @@ impl TimelineBuilder {
                         timeline_duration = label_time;
                     }
                 }
-                AuthoringCommand::Clip(authoring_clip) => {
+                AuthoringCommand::Clip(mut authoring_clip) => {
+                    authoring_clip.resolve_duration();
                     authoring_clip.validate()?;
 
                     let track_name = authoring_clip.track_name().to_string();
@@ -506,6 +711,20 @@ pub struct TrackBuilder<'a, T: Interpolate + Send + Sync + 'static> {
 }
 
 impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
+    pub(crate) fn new(
+        builder: &'a mut TimelineBuilder,
+        track_name: String,
+        initial_value: Option<T>,
+    ) -> Self {
+        Self {
+            builder,
+            track_name,
+            last_value: initial_value,
+            has_clips: false,
+            _marker: PhantomData,
+        }
+    }
+
     /// Explicitly set an initial value for this track.
     pub fn initial_value(&mut self, value: T) -> &mut Self {
         self.last_value = Some(value.clone());
@@ -571,6 +790,73 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
         self.from_to(from, to, duration, ease, position)
     }
 
+    /// Add an analytical chained `Spring` clip to `to` with custom `config` and `end_policy`.
+    pub fn spring(
+        &mut self,
+        to: T,
+        config: SpringConfig,
+        end_policy: SpringClipEnd,
+    ) -> &mut Self {
+        let from = self.last_value.clone().unwrap_or_else(|| to.clone());
+        self.last_value = Some(to.clone());
+        let pos = if self.has_clips {
+            Position::RecentEnd
+        } else {
+            Position::Absolute(Duration::ZERO)
+        };
+        self.has_clips = true;
+        self.builder.spring(
+            self.track_name.clone(),
+            from,
+            to,
+            config,
+            end_policy,
+            pos,
+        );
+        self
+    }
+
+    /// Add an analytical chained `Spring` clip to `to` with custom `config` and default settled end policy.
+    #[inline]
+    pub fn spring_with_config(&mut self, to: T, config: SpringConfig) -> &mut Self {
+        self.spring(to, config, SpringClipEnd::default())
+    }
+
+    /// Add an explicit `from -> to` analytical `Spring` clip to this track.
+    pub fn from_to_spring(
+        &mut self,
+        from: T,
+        to: T,
+        config: SpringConfig,
+        end_policy: SpringClipEnd,
+        position: impl Into<Position>,
+    ) -> &mut Self {
+        self.last_value = Some(to.clone());
+        self.has_clips = true;
+        self.builder.spring(
+            self.track_name.clone(),
+            from,
+            to,
+            config,
+            end_policy,
+            position,
+        );
+        self
+    }
+
+    /// Alias for `from_to_spring`.
+    #[inline]
+    pub fn spring_from_to(
+        &mut self,
+        from: T,
+        to: T,
+        config: SpringConfig,
+        end_policy: SpringClipEnd,
+        position: impl Into<Position>,
+    ) -> &mut Self {
+        self.from_to_spring(from, to, config, end_policy, position)
+    }
+
     /// Add a `Hold` clip to this track.
     pub fn hold(
         &mut self,
@@ -614,7 +900,7 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
     }
 }
 
-fn resolve_position(
+pub(crate) fn resolve_position(
     position: &Position,
     labels: &HashMap<String, Duration>,
     recent_clip: Option<(Duration, Duration)>,
@@ -653,6 +939,17 @@ fn resolve_position(
                 .get(name)
                 .copied()
                 .ok_or_else(|| TimelineError::UnknownLabel(name.clone()))?;
+            Ok(signed.apply_to(base))
+        }
+        Position::ScopedLabel(path) => labels
+            .get(&path.as_str())
+            .copied()
+            .ok_or_else(|| TimelineError::UnknownLabel(path.as_str())),
+        Position::ScopedLabelOffset(path, signed) => {
+            let base = labels
+                .get(&path.as_str())
+                .copied()
+                .ok_or_else(|| TimelineError::UnknownLabel(path.as_str()))?;
             Ok(signed.apply_to(base))
         }
     }

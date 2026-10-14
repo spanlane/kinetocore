@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use crate::timeline::error::TimelineError;
+use crate::timeline::tree::LabelPath;
 
 /// Directional sign for duration offsets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +91,10 @@ pub enum Position {
     Label(String),
     /// Relative offset from the timestamp of a named label.
     LabelOffset(String, SignedDuration),
+    /// Aligns at the timestamp of a structured scoped label path.
+    ScopedLabel(LabelPath),
+    /// Relative offset from the timestamp of a structured scoped label path.
+    ScopedLabelOffset(LabelPath, SignedDuration),
 }
 
 impl Position {
@@ -115,6 +120,18 @@ impl Position {
     #[inline]
     pub fn label_offset(name: impl Into<String>, duration: Duration, sign: OffsetSign) -> Self {
         Self::LabelOffset(name.into(), SignedDuration { duration, sign })
+    }
+
+    /// Create a scoped label position.
+    #[inline]
+    pub fn scoped_label(path: LabelPath) -> Self {
+        Self::ScopedLabel(path)
+    }
+
+    /// Create a scoped label offset position.
+    #[inline]
+    pub fn scoped_label_offset(path: LabelPath, duration: Duration, sign: OffsetSign) -> Self {
+        Self::ScopedLabelOffset(path, SignedDuration { duration, sign })
     }
 
     /// Parse a position string according to the timeline positioning grammar.
@@ -163,6 +180,13 @@ impl Position {
             let label = s[..idx].trim();
             let rem = s[idx + 2..].trim();
             let dur = parse_duration(rem)?;
+            if label.contains("::") {
+                let path = LabelPath::parse(label)?;
+                return Ok(Position::ScopedLabelOffset(
+                    path,
+                    SignedDuration::positive(dur),
+                ));
+            }
             return Ok(Position::LabelOffset(
                 label.to_string(),
                 SignedDuration::positive(dur),
@@ -173,6 +197,13 @@ impl Position {
             let rem = s[idx + 2..].trim();
             let dur_clean = rem.trim_start_matches('-');
             let dur = parse_duration(dur_clean)?;
+            if label.contains("::") {
+                let path = LabelPath::parse(label)?;
+                return Ok(Position::ScopedLabelOffset(
+                    path,
+                    SignedDuration::negative(dur),
+                ));
+            }
             return Ok(Position::LabelOffset(
                 label.to_string(),
                 SignedDuration::negative(dur),
@@ -201,6 +232,13 @@ impl Position {
             let rem = s[idx + 1..].trim();
             if let Ok(dur) = parse_duration(rem) {
                 let label = s[..idx].trim();
+                if label.contains("::") {
+                    let path = LabelPath::parse(label)?;
+                    return Ok(Position::ScopedLabelOffset(
+                        path,
+                        SignedDuration::positive(dur),
+                    ));
+                }
                 return Ok(Position::LabelOffset(
                     label.to_string(),
                     SignedDuration::positive(dur),
@@ -211,11 +249,23 @@ impl Position {
             let rem = s[idx + 1..].trim();
             if let Ok(dur) = parse_duration(rem) {
                 let label = s[..idx].trim();
+                if label.contains("::") {
+                    let path = LabelPath::parse(label)?;
+                    return Ok(Position::ScopedLabelOffset(
+                        path,
+                        SignedDuration::negative(dur),
+                    ));
+                }
                 return Ok(Position::LabelOffset(
                     label.to_string(),
                     SignedDuration::negative(dur),
                 ));
             }
+        }
+
+        if s.contains("::") {
+            let path = LabelPath::parse(s)?;
+            return Ok(Position::ScopedLabel(path));
         }
 
         // Otherwise, it's a plain label identifier

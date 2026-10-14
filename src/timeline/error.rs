@@ -28,6 +28,12 @@ pub enum TimelineError {
     TrackNotFound(String),
     /// The timeline is empty (contains no tracks or clips).
     EmptyTimeline,
+    /// A structured label path string failed validation.
+    InvalidLabelPath(String),
+    /// A timeline time scale factor was non-positive (<= 0.0) or invalid.
+    InvalidTimeScale(String),
+    /// A dynamic mutation conflicts with an actively playing interval.
+    ActiveIntervalOverlapConflict,
 }
 
 impl std::fmt::Display for TimelineError {
@@ -59,6 +65,15 @@ impl std::fmt::Display for TimelineError {
             }
             Self::EmptyTimeline => {
                 write!(f, "Timeline is empty (contains no tracks or clips)")
+            }
+            Self::InvalidLabelPath(msg) => {
+                write!(f, "Invalid label path: {msg}")
+            }
+            Self::InvalidTimeScale(msg) => {
+                write!(f, "Invalid time scale: {msg}")
+            }
+            Self::ActiveIntervalOverlapConflict => {
+                write!(f, "Active interval overlap conflict during dynamic mutation")
             }
         }
     }

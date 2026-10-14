@@ -5,9 +5,11 @@ pub mod clip;
 pub mod compiled;
 pub mod error;
 pub mod keyframe;
+pub mod mutation;
 pub mod position;
 pub mod sampler;
 pub mod transport;
+pub mod tree;
 
 use std::time::Duration;
 
@@ -15,13 +17,22 @@ use crate::clock::ClockState;
 use crate::interpolate::Interpolate;
 
 pub use builder::{TimelineBuilder, TrackBuilder};
-pub use clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind};
+pub use clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 pub use compiled::{AnyCompiledTrack, CompiledTimeline, CompiledTrack};
 pub use error::TimelineError;
 pub use keyframe::{validate_keyframes, Keyframe};
+pub use mutation::{
+    ActiveOverlapPolicy, ClipId, ClipTarget, DynamicTimeline, InsertClipMutation,
+    InsertSubTimelineMutation, RemoveClipMutation, RetargetClipMutation, TargetOwnershipHandoff,
+    TimelineGraphMutator, TimelineMutation,
+};
 pub use position::{OffsetSign, Position, SignedDuration};
-pub use sampler::{BoundaryPolicy, TrackSampler};
+pub use sampler::{sample_spring_clip, BoundaryPolicy, TrackBoundaryPolicy, TrackSampler};
 pub use transport::{TimelineTransport, TransportState};
+pub use tree::{
+    CompiledTimelineSnapshot, LabelPath, SubTimelineBuilder, SubTimelineNode, TimelineNode,
+    TimelineTreeBuilder, TimelineTreeIr,
+};
 
 /// High-level coordinator managing an active playing or seekable multi-track timeline.
 #[derive(Debug, Clone)]
@@ -160,6 +171,69 @@ impl Timeline {
     #[inline]
     pub fn duration(&self) -> Duration {
         self.compiled.duration()
+    }
+
+    /// Sample instantaneous kinematic state for an `f64` track at the current playhead time.
+    ///
+    /// Returns `None` if `track_name` does not exist or channel type is not `f64`.
+    #[inline]
+    pub fn sample_kinematic_state(
+        &self,
+        track_name: &str,
+    ) -> Option<crate::physics::state::KinematicState> {
+        self.compiled
+            .sample_kinematic_state(track_name, self.transport.time())
+    }
+
+    /// Sample instantaneous kinematic state for an `f64` track at an arbitrary timestamp `time`.
+    ///
+    /// Returns `None` if `track_name` does not exist or channel type is not `f64`.
+    #[inline]
+    pub fn sample_kinematic_state_at(
+        &self,
+        track_name: &str,
+        time: Duration,
+    ) -> Option<crate::physics::state::KinematicState> {
+        self.compiled.sample_kinematic_state(track_name, time)
+    }
+
+    /// Sample instantaneous position and velocity for an `f64` track at the current playhead time.
+    #[inline]
+    pub fn sample_with_velocity(&self, track_name: &str) -> Option<(f64, f64)> {
+        self.sample_kinematic_state(track_name)
+            .map(|s| (s.position, s.velocity))
+    }
+
+    /// Sample instantaneous position and velocity for an `f64` track at an arbitrary timestamp `time`.
+    #[inline]
+    pub fn sample_with_velocity_at(&self, track_name: &str, time: Duration) -> Option<(f64, f64)> {
+        self.sample_kinematic_state_at(track_name, time)
+            .map(|s| (s.position, s.velocity))
+    }
+
+    /// Apply an interruption policy to the timeline at the current playhead time.
+    ///
+    /// Captures the instantaneous kinematic state of `track_name` (if found and f64-typed),
+    /// and performs deterministic transport state transitions:
+    /// - `InterruptionPolicy::Pause` / `Retarget`: pauses playback holding playhead at current time.
+    /// - `InterruptionPolicy::Cancel`: pauses playback and seeks playhead to start.
+    pub fn apply_interruption(
+        &mut self,
+        policy: crate::physics::interruption::InterruptionPolicy,
+        track_name: &str,
+    ) -> Option<crate::physics::state::KinematicState> {
+        let state = self.sample_kinematic_state(track_name)?;
+        self.transport.apply_interruption(policy);
+        Some(state)
+    }
+
+    /// Apply an interruption policy directly to the transport playhead without querying track state.
+    #[inline]
+    pub fn apply_interruption_policy(
+        &mut self,
+        policy: crate::physics::interruption::InterruptionPolicy,
+    ) {
+        self.transport.apply_interruption(policy);
     }
 }
 

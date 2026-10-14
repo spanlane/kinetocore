@@ -20,6 +20,19 @@ pub trait AnyCompiledTrack: TrackSampler {
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
     /// Clone this erased track into a heap box.
     fn clone_box(&self) -> Box<dyn AnyCompiledTrack>;
+    /// Sample the instantaneous kinematic state if this track is an f64 scalar track.
+    fn sample_kinematic_state(
+        &self,
+        time: Duration,
+    ) -> Option<crate::physics::state::KinematicState> {
+        let _ = time;
+        None
+    }
+    /// Sample the instantaneous value at `time` as a type-erased `Arc<dyn Any + Send + Sync>`.
+    fn sample_boxed(&self, time: Duration) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+        let _ = time;
+        None
+    }
 }
 
 impl Clone for Box<dyn AnyCompiledTrack> {
@@ -192,6 +205,67 @@ impl<T: Interpolate> CompiledTrack<T> {
     }
 }
 
+impl CompiledTrack<f64> {
+    /// Sample instantaneous position and velocity $(x(t), v(t))$ at absolute timestamp `time`.
+    pub fn sample_with_velocity_at(&self, time: Duration) -> (f64, f64) {
+        if self.clips.is_empty() {
+            return (self.initial_value, 0.0);
+        }
+
+        // 1. Pre-roll
+        if time < self.clips[0].start_time {
+            return (self.initial_value, 0.0);
+        }
+
+        // 4. Post-roll
+        let last_clip = &self.clips[self.clips.len() - 1];
+        if time > last_clip.end_time() {
+            return (last_clip.terminal_value(), 0.0);
+        }
+
+        // Find clips starting at or before `time`
+        let idx = self.clips.partition_point(|c| c.start_time <= time);
+        if idx == 0 {
+            return (self.initial_value, 0.0);
+        }
+
+        let latest = &self.clips[idx - 1];
+
+        if latest.is_spanned() {
+            if time <= latest.end_time() {
+                // Active spanned clip
+                latest.sample_with_velocity_at(time)
+            } else {
+                // Gap between clips: forward-fill latest terminal value
+                (latest.terminal_value(), 0.0)
+            }
+        } else {
+            // Instant clip
+            if latest.start_time == time {
+                (latest.terminal_value(), 0.0)
+            } else {
+                // Check if an earlier spanned clip is still actively covering `time`
+                let active_spanned = self.clips[..idx]
+                    .iter()
+                    .rev()
+                    .find(|c| c.is_spanned() && time <= c.end_time());
+
+                if let Some(spanned) = active_spanned {
+                    spanned.sample_with_velocity_at(time)
+                } else {
+                    (latest.terminal_value(), 0.0)
+                }
+            }
+        }
+    }
+
+    /// Sample instantaneous kinematic state at absolute timestamp `time`.
+    pub fn sample_kinematic_state(&self, time: Duration) -> crate::physics::state::KinematicState {
+        let (pos, vel) = self.sample_with_velocity_at(time);
+        crate::physics::state::KinematicState::new(pos, vel, time)
+    }
+}
+
 impl<T: Interpolate + Send + Sync + 'static> TrackSampler for CompiledTrack<T> {
     fn name(&self) -> &str {
         &self.name
@@ -225,6 +299,20 @@ impl<T: Interpolate + Send + Sync + 'static> AnyCompiledTrack for CompiledTrack<
 
     fn clone_box(&self) -> Box<dyn AnyCompiledTrack> {
         Box::new(self.clone())
+    }
+
+    fn sample_kinematic_state(
+        &self,
+        time: Duration,
+    ) -> Option<crate::physics::state::KinematicState> {
+        self.as_any()
+            .downcast_ref::<CompiledTrack<f64>>()
+            .map(|track| track.sample_kinematic_state(time))
+    }
+
+    fn sample_boxed(&self, time: Duration) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+        let val = self.sample_at(time);
+        Some(std::sync::Arc::new(val))
     }
 }
 
@@ -320,6 +408,30 @@ impl CompiledTimeline {
     pub fn sample_track<T: Interpolate + 'static>(&self, name: &str, time: Duration) -> Option<T> {
         let track = self.track::<T>(name).ok()?;
         Some(track.sample_at(time))
+    }
+
+    /// Sample instantaneous kinematic state for a track by name at timestamp `time`.
+    ///
+    /// Returns `Some(KinematicState)` if the track exists and is an `f64` scalar track,
+    /// or `None` otherwise.
+    #[inline]
+    pub fn sample_kinematic_state(
+        &self,
+        name: &str,
+        time: Duration,
+    ) -> Option<crate::physics::state::KinematicState> {
+        self.any_track(name)?.sample_kinematic_state(time)
+    }
+
+    /// Sample instantaneous position and velocity $(x(t), v(t))$ for a track by name at timestamp `time`.
+    #[inline]
+    pub fn sample_with_velocity_at(
+        &self,
+        name: &str,
+        time: Duration,
+    ) -> Option<(f64, f64)> {
+        self.sample_kinematic_state(name, time)
+            .map(|s| (s.position, s.velocity))
     }
 }
 

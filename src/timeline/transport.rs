@@ -107,6 +107,18 @@ impl TimelineTransport {
         }
     }
 
+    /// Set timeline master duration while preserving continuous elapsed playhead position.
+    #[inline]
+    pub fn set_duration(&mut self, duration: Duration) {
+        self.clock.set_cycle_duration(duration);
+    }
+
+    /// Master cycle duration of the timeline.
+    #[inline]
+    pub fn duration(&self) -> Duration {
+        self.clock.cycle_duration()
+    }
+
     /// Set playback speed multiplier (`1.0` is normal speed).
     #[inline]
     pub fn set_time_scale(&mut self, scale: f64) {
@@ -257,5 +269,22 @@ impl TimelineTransport {
             self.is_playing = false;
         }
         state
+    }
+
+    /// Apply an interruption policy to the transport playhead.
+    ///
+    /// - `InterruptionPolicy::Pause` / `Retarget`: pauses playhead advancement holding current time.
+    /// - `InterruptionPolicy::Cancel`: pauses playback and seeks playhead back to `Duration::ZERO`.
+    pub fn apply_interruption(&mut self, policy: crate::physics::interruption::InterruptionPolicy) {
+        match policy {
+            crate::physics::interruption::InterruptionPolicy::Pause
+            | crate::physics::interruption::InterruptionPolicy::Retarget => {
+                self.pause();
+            }
+            crate::physics::interruption::InterruptionPolicy::Cancel => {
+                self.pause();
+                self.seek(Duration::ZERO);
+            }
+        }
     }
 }

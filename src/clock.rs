@@ -64,6 +64,15 @@ impl AnimClock {
         self.cycle_duration
     }
 
+    /// Set the duration of a single cycle, preserving current elapsed time within new bounds.
+    #[inline]
+    pub fn set_cycle_duration(&mut self, duration: Duration) {
+        self.cycle_duration = duration;
+        if let Some(total) = self.total_duration() {
+            self.elapsed = self.elapsed.min(total);
+        }
+    }
+
     /// Get configured repeat count.
     #[inline]
     pub fn repeat_count(&self) -> RepeatCount {
