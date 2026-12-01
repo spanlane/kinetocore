@@ -1,5 +1,5 @@
+use kinetocore::spring::{DampingRegime, Spring, SpringConfig, estimate_settle_duration};
 use std::time::Duration;
-use kinetocore::spring::{estimate_settle_duration, DampingRegime, Spring, SpringConfig};
 
 #[test]
 fn test_estimate_settle_duration_underdamped() {
@@ -33,12 +33,22 @@ fn test_estimate_settle_duration_underdamped() {
                 assert!(
                     state_at_settle.position.abs() <= eps_p + 1e-9,
                     "underdamped config {:?}, y0={}, v0={} at d={:?}: position {} > eps_p {}",
-                    config, y0, v0, d, state_at_settle.position.abs(), eps_p
+                    config,
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.position.abs(),
+                    eps_p
                 );
                 assert!(
                     state_at_settle.velocity.abs() <= eps_v + 1e-9,
                     "underdamped config {:?}, y0={}, v0={} at d={:?}: velocity {} > eps_v {}",
-                    config, y0, v0, d, state_at_settle.velocity.abs(), eps_v
+                    config,
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.velocity.abs(),
+                    eps_v
                 );
 
                 // Ensure it remains settled after settle duration
@@ -48,12 +58,22 @@ fn test_estimate_settle_duration_underdamped() {
                     assert!(
                         state_future.position.abs() <= eps_p + 1e-9,
                         "underdamped config {:?}, y0={}, v0={} at future {:?}: position {} > eps_p {}",
-                        config, y0, v0, t_future, state_future.position.abs(), eps_p
+                        config,
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.position.abs(),
+                        eps_p
                     );
                     assert!(
                         state_future.velocity.abs() <= eps_v + 1e-9,
                         "underdamped config {:?}, y0={}, v0={} at future {:?}: velocity {} > eps_v {}",
-                        config, y0, v0, t_future, state_future.velocity.abs(), eps_v
+                        config,
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.velocity.abs(),
+                        eps_v
                     );
                 }
             }
@@ -95,12 +115,20 @@ fn test_estimate_settle_duration_critically_damped() {
                 assert!(
                     state_at_settle.position.abs() <= eps_p + 1e-9,
                     "critically damped y0={}, v0={} at d={:?}: pos {} > eps_p {}",
-                    y0, v0, d, state_at_settle.position.abs(), eps_p
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.position.abs(),
+                    eps_p
                 );
                 assert!(
                     state_at_settle.velocity.abs() <= eps_v + 1e-9,
                     "critically damped y0={}, v0={} at d={:?}: vel {} > eps_v {}",
-                    y0, v0, d, state_at_settle.velocity.abs(), eps_v
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.velocity.abs(),
+                    eps_v
                 );
 
                 for extra_ms in [20, 100, 500] {
@@ -109,12 +137,18 @@ fn test_estimate_settle_duration_critically_damped() {
                     assert!(
                         state_future.position.abs() <= eps_p + 1e-9,
                         "critically damped y0={}, v0={} at future {:?}: pos {} > eps_p",
-                        y0, v0, t_future, state_future.position.abs()
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.position.abs()
                     );
                     assert!(
                         state_future.velocity.abs() <= eps_v + 1e-9,
                         "critically damped y0={}, v0={} at future {:?}: vel {} > eps_v",
-                        y0, v0, t_future, state_future.velocity.abs()
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.velocity.abs()
                     );
                 }
             }
@@ -151,12 +185,20 @@ fn test_estimate_settle_duration_overdamped() {
                 assert!(
                     state_at_settle.position.abs() <= eps_p + 1e-9,
                     "overdamped y0={}, v0={} at d={:?}: pos {} > eps_p {}",
-                    y0, v0, d, state_at_settle.position.abs(), eps_p
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.position.abs(),
+                    eps_p
                 );
                 assert!(
                     state_at_settle.velocity.abs() <= eps_v + 1e-9,
                     "overdamped y0={}, v0={} at d={:?}: vel {} > eps_v {}",
-                    y0, v0, d, state_at_settle.velocity.abs(), eps_v
+                    y0,
+                    v0,
+                    d,
+                    state_at_settle.velocity.abs(),
+                    eps_v
                 );
 
                 for extra_ms in [20, 100, 500] {
@@ -165,12 +207,18 @@ fn test_estimate_settle_duration_overdamped() {
                     assert!(
                         state_future.position.abs() <= eps_p + 1e-9,
                         "overdamped y0={}, v0={} at future {:?}: pos {} > eps_p",
-                        y0, v0, t_future, state_future.position.abs()
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.position.abs()
                     );
                     assert!(
                         state_future.velocity.abs() <= eps_v + 1e-9,
                         "overdamped y0={}, v0={} at future {:?}: vel {} > eps_v",
-                        y0, v0, t_future, state_future.velocity.abs()
+                        y0,
+                        v0,
+                        t_future,
+                        state_future.velocity.abs()
                     );
                 }
             }

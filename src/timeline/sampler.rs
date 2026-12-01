@@ -58,10 +58,7 @@ pub fn sample_spring_clip<T: Interpolate>(
 ///
 /// Returns `(position_ratio, velocity_ratio)` where `position_ratio` advances towards `1.0`
 /// and `velocity_ratio` is the time derivative in $\text{s}^{-1}$.
-pub fn sample_spring_clip_ratio_with_velocity(
-    config: &SpringConfig,
-    tau: Duration,
-) -> (f64, f64) {
+pub fn sample_spring_clip_ratio_with_velocity(config: &SpringConfig, tau: Duration) -> (f64, f64) {
     let tau_secs = tau.as_secs_f64();
     if tau_secs <= 0.0 {
         return (0.0, 0.0);

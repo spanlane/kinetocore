@@ -111,7 +111,9 @@ impl<T: Interpolate> Tween<T> {
     #[inline]
     pub fn yoyo(mut self, yoyo: bool) -> Self {
         if yoyo {
-            self.clock = self.clock.with_repeat_strategy(RepeatStrategy::MirroredRepeat);
+            self.clock = self
+                .clock
+                .with_repeat_strategy(RepeatStrategy::MirroredRepeat);
         } else {
             self.clock = self.clock.with_repeat_strategy(RepeatStrategy::Repeat);
         }
@@ -227,8 +229,8 @@ mod tests {
     use super::*;
     use std::cell::Cell;
     use std::rc::Rc;
-    use std::sync::atomic::{AtomicU64, Ordering};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     #[test]
     fn test_tween_set_immediate() {
@@ -243,8 +245,7 @@ mod tests {
 
     #[test]
     fn test_tween_from_to_linear() {
-        let mut tween = Tween::from_to(0.0f32, 100.0f32, Duration::from_secs(4))
-            .ease(Ease::Linear);
+        let mut tween = Tween::from_to(0.0f32, 100.0f32, Duration::from_secs(4)).ease(Ease::Linear);
 
         assert_eq!(tween.value(), 0.0);
         assert!(!tween.is_completed());
@@ -325,8 +326,7 @@ mod tests {
 
     #[test]
     fn test_tween_sample_at() {
-        let tween = Tween::from_to(10.0f64, 50.0f64, Duration::from_secs(2))
-            .ease(Ease::Linear);
+        let tween = Tween::from_to(10.0f64, 50.0f64, Duration::from_secs(2)).ease(Ease::Linear);
 
         assert_eq!(tween.sample_at(Duration::ZERO), 10.0);
         assert_eq!(tween.sample_at(Duration::from_secs(1)), 30.0);
@@ -367,8 +367,12 @@ mod tests {
 
     #[test]
     fn test_tween_seek_and_reverse() {
-        let mut tween = Tween::from_to([0.0f32, 0.0f32], [100.0f32, 200.0f32], Duration::from_secs(4))
-            .ease(Ease::Linear);
+        let mut tween = Tween::from_to(
+            [0.0f32, 0.0f32],
+            [100.0f32, 200.0f32],
+            Duration::from_secs(4),
+        )
+        .ease(Ease::Linear);
 
         // Seek to 2 sec (50%)
         let v = tween.seek(Duration::from_secs(2));

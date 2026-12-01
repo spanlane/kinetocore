@@ -1,10 +1,10 @@
 //! Integration tests for affine time transforms, multi-level timeScale folding, and speed scaling validation.
 
-use std::time::Duration;
 use kinetocore::ease::Ease;
 use kinetocore::timeline::error::TimelineError;
 use kinetocore::timeline::position::Position;
 use kinetocore::timeline::tree::{SubTimelineBuilder, TimelineTreeBuilder};
+use std::time::Duration;
 
 #[test]
 fn test_affine_time_transform_mathematical_roundtrip() {
@@ -76,7 +76,13 @@ fn test_multi_level_affine_time_scale_folding() {
             l2.sub_timeline("l3", Position::Absolute(Duration::from_millis(50)), |l3| {
                 l3.set_time_scale(0.5).unwrap();
                 l3.track("val", 0.0f64, |t| {
-                    t.from_to(0.0, 100.0, Duration::from_millis(300), Ease::Linear, Position::Absolute(Duration::ZERO));
+                    t.from_to(
+                        0.0,
+                        100.0,
+                        Duration::from_millis(300),
+                        Ease::Linear,
+                        Position::Absolute(Duration::ZERO),
+                    );
                 });
             });
         });

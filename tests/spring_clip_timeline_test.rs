@@ -1,5 +1,5 @@
-use std::time::Duration;
 use kinetocore::prelude::*;
+use std::time::Duration;
 
 #[test]
 fn test_spring_clip_compilation_and_positioning() {
@@ -56,7 +56,10 @@ fn test_spring_clip_fixed_duration() {
     assert_eq!(timeline.duration(), fixed_dur);
 
     // Clamped at end
-    assert_eq!(timeline.sample_track::<f64>("pos", fixed_dur).unwrap(), 50.0);
+    assert_eq!(
+        timeline.sample_track::<f64>("pos", fixed_dur).unwrap(),
+        50.0
+    );
     assert_eq!(
         timeline
             .sample_track::<f64>("pos", fixed_dur + Duration::from_secs(1))
@@ -88,7 +91,10 @@ fn test_chained_spring_clips_and_relative_offsets() {
     // Boundary transition between clip 1 and clip 2: exactly 100.0
     assert_eq!(timeline.sample_track::<f64>("val", d1).unwrap(), 100.0);
     // End of clip 2: exactly 20.0
-    assert_eq!(timeline.sample_track::<f64>("val", total_dur).unwrap(), 20.0);
+    assert_eq!(
+        timeline.sample_track::<f64>("val", total_dur).unwrap(),
+        20.0
+    );
     // Post-roll
     assert_eq!(
         timeline
@@ -117,7 +123,9 @@ fn test_vector_track_spring_clip() {
 
     // Initial value
     assert_eq!(
-        timeline.sample_track::<[f64; 3]>("transform", Duration::ZERO).unwrap(),
+        timeline
+            .sample_track::<[f64; 3]>("transform", Duration::ZERO)
+            .unwrap(),
         [0.0, 10.0, -20.0]
     );
 
@@ -174,7 +182,8 @@ fn test_scrubber_seek_determinism_delta_precision() {
         assert!(
             delta < 1e-12,
             "step vs seek determinism failure at t={:?}: delta {} >= 1e-12",
-            t_target, delta
+            t_target,
+            delta
         );
     }
 }
@@ -206,13 +215,17 @@ fn test_spring_clip_reverse_playback() {
     timeline.step(step_dur);
 
     let t_backward = dur - step_dur;
-    let expected = timeline.sample_at::<f64>("reverse_pos", t_backward).unwrap();
+    let expected = timeline
+        .sample_at::<f64>("reverse_pos", t_backward)
+        .unwrap();
     let actual = timeline.sample::<f64>("reverse_pos").unwrap();
 
     assert!(
         (actual - expected).abs() < 1e-12,
         "reverse playback symmetry at t={:?}: actual {}, expected {}",
-        t_backward, actual, expected
+        t_backward,
+        actual,
+        expected
     );
 
     // Step back to beginning

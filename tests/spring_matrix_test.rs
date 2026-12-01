@@ -26,18 +26,23 @@ fn test_ac1_analytical_precision_curves() {
         let cos_term = (wd * t).cos();
         let sin_term = (wd * t).sin();
 
-        let y_theo = e_term * (y0_val * cos_term + ((v0_val + zeta * omega_0 * y0_val) / wd) * sin_term);
-        let v_theo = e_term * (v0_val * cos_term - ((omega_0 * omega_0 * y0_val + zeta * omega_0 * v0_val) / wd) * sin_term);
+        let y_theo =
+            e_term * (y0_val * cos_term + ((v0_val + zeta * omega_0 * y0_val) / wd) * sin_term);
+        let v_theo = e_term
+            * (v0_val * cos_term
+                - ((omega_0 * omega_0 * y0_val + zeta * omega_0 * v0_val) / wd) * sin_term);
 
         assert!(
             (state.position - y_theo).abs() <= 1e-5,
             "Underdamped position mismatch at t = {t}: got {}, expected {}",
-            state.position, y_theo
+            state.position,
+            y_theo
         );
         assert!(
             (state.velocity - v_theo).abs() <= 1e-5,
             "Underdamped velocity mismatch at t = {t}: got {}, expected {}",
-            state.velocity, v_theo
+            state.velocity,
+            v_theo
         );
     }
 
@@ -54,12 +59,14 @@ fn test_ac1_analytical_precision_curves() {
         assert!(
             (state.position - y_theo).abs() <= 1e-5,
             "Critically damped position mismatch at t = {t}: got {}, expected {}",
-            state.position, y_theo
+            state.position,
+            y_theo
         );
         assert!(
             (state.velocity - v_theo).abs() <= 1e-5,
             "Critically damped velocity mismatch at t = {t}: got {}, expected {}",
-            state.velocity, v_theo
+            state.velocity,
+            v_theo
         );
     }
 
@@ -78,17 +85,21 @@ fn test_ac1_analytical_precision_curves() {
         let sinh_term = (wd_prime * t).sinh();
 
         let y_theo = e_term * (c1 * cosh_term + c2 * sinh_term);
-        let v_theo = e_term * ((c2 * wd_prime - zeta_over * omega_0 * c1) * cosh_term + (c1 * wd_prime - zeta_over * omega_0 * c2) * sinh_term);
+        let v_theo = e_term
+            * ((c2 * wd_prime - zeta_over * omega_0 * c1) * cosh_term
+                + (c1 * wd_prime - zeta_over * omega_0 * c2) * sinh_term);
 
         assert!(
             (state.position - y_theo).abs() <= 1e-5,
             "Overdamped position mismatch at t = {t}: got {}, expected {}",
-            state.position, y_theo
+            state.position,
+            y_theo
         );
         assert!(
             (state.velocity - v_theo).abs() <= 1e-5,
             "Overdamped velocity mismatch at t = {t}: got {}, expected {}",
-            state.velocity, v_theo
+            state.velocity,
+            v_theo
         );
     }
 }
@@ -100,11 +111,11 @@ fn test_ac2_near_critical_boundary_stability() {
     let omega_0 = 10.0;
 
     let zetas = [
-        1.0 - 1e-6,             // inside near-critical boundary
-        1.0,                    // exact critical damping
-        1.0 + 1e-6,             // inside near-critical boundary
-        1.0 - 2.0 * 1e-5,       // just outside boundary, underdamped
-        1.0 + 2.0 * 1e-5,       // just outside boundary, overdamped
+        1.0 - 1e-6,       // inside near-critical boundary
+        1.0,              // exact critical damping
+        1.0 + 1e-6,       // inside near-critical boundary
+        1.0 - 2.0 * 1e-5, // just outside boundary, underdamped
+        1.0 + 2.0 * 1e-5, // just outside boundary, overdamped
     ];
 
     let y0 = 1.0;
@@ -125,8 +136,14 @@ fn test_ac2_near_critical_boundary_stability() {
 
         for &(zeta, ref spring) in &springs {
             let state = spring.sample_secs(t);
-            assert!(state.position.is_finite(), "Position is not finite for zeta = {zeta} at t = {t}");
-            assert!(state.velocity.is_finite(), "Velocity is not finite for zeta = {zeta} at t = {t}");
+            assert!(
+                state.position.is_finite(),
+                "Position is not finite for zeta = {zeta} at t = {t}"
+            );
+            assert!(
+                state.velocity.is_finite(),
+                "Velocity is not finite for zeta = {zeta} at t = {t}"
+            );
             positions.push(state.position);
             velocities.push(state.velocity);
         }
@@ -193,7 +210,8 @@ fn test_ac3_velocities_and_retarget_continuity() {
     assert!(
         (v_retarget_next - state_before.velocity).abs() < 0.01,
         "Velocity continuity at retarget boundary: initial state v = {}, immediate post-retarget v = {}",
-        state_before.velocity, v_retarget_next
+        state_before.velocity,
+        v_retarget_next
     );
 }
 
@@ -253,28 +271,40 @@ fn test_ac4_sampling_cadence_independence() {
 
     assert!(
         (direct_state.position - stepped_60fps_state.position).abs() < eps,
-        "60FPS position divergence: direct={}, stepped={}", direct_state.position, stepped_60fps_state.position
+        "60FPS position divergence: direct={}, stepped={}",
+        direct_state.position,
+        stepped_60fps_state.position
     );
     assert!(
         (direct_state.velocity - stepped_60fps_state.velocity).abs() < eps,
-        "60FPS velocity divergence: direct={}, stepped={}", direct_state.velocity, stepped_60fps_state.velocity
+        "60FPS velocity divergence: direct={}, stepped={}",
+        direct_state.velocity,
+        stepped_60fps_state.velocity
     );
 
     assert!(
         (direct_state.position - stepped_120fps_state.position).abs() < eps,
-        "120FPS position divergence: direct={}, stepped={}", direct_state.position, stepped_120fps_state.position
+        "120FPS position divergence: direct={}, stepped={}",
+        direct_state.position,
+        stepped_120fps_state.position
     );
     assert!(
         (direct_state.velocity - stepped_120fps_state.velocity).abs() < eps,
-        "120FPS velocity divergence: direct={}, stepped={}", direct_state.velocity, stepped_120fps_state.velocity
+        "120FPS velocity divergence: direct={}, stepped={}",
+        direct_state.velocity,
+        stepped_120fps_state.velocity
     );
 
     assert!(
         (direct_state.position - stepped_rand_state.position).abs() < eps,
-        "Random steps position divergence: direct={}, stepped={}", direct_state.position, stepped_rand_state.position
+        "Random steps position divergence: direct={}, stepped={}",
+        direct_state.position,
+        stepped_rand_state.position
     );
     assert!(
         (direct_state.velocity - stepped_rand_state.velocity).abs() < eps,
-        "Random steps velocity divergence: direct={}, stepped={}", direct_state.velocity, stepped_rand_state.velocity
+        "Random steps velocity divergence: direct={}, stepped={}",
+        direct_state.velocity,
+        stepped_rand_state.velocity
     );
 }

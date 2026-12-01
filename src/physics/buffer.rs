@@ -193,7 +193,11 @@ impl<const N: usize> KinematicSampleBuffer<N> {
     ) -> Option<crate::physics::state::KinematicState> {
         let (pos, latest_time) = self.newest()?;
         let vel = self.estimate_velocity(lookback, stale_threshold, min_distance);
-        Some(crate::physics::state::KinematicState::new(pos, vel, latest_time))
+        Some(crate::physics::state::KinematicState::new(
+            pos,
+            vel,
+            latest_time,
+        ))
     }
 
     /// Estimate instantaneous kinematic state evaluated at an explicit query timestamp `current_time`.
@@ -208,6 +212,10 @@ impl<const N: usize> KinematicSampleBuffer<N> {
     ) -> Option<crate::physics::state::KinematicState> {
         let (pos, _) = self.newest()?;
         let vel = self.estimate_velocity_at(current_time, lookback, stale_threshold, min_distance);
-        Some(crate::physics::state::KinematicState::new(pos, vel, current_time))
+        Some(crate::physics::state::KinematicState::new(
+            pos,
+            vel,
+            current_time,
+        ))
     }
 }

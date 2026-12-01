@@ -9,7 +9,7 @@ use crate::ease::Ease;
 use crate::interpolate::Interpolate;
 use crate::spring::SpringConfig;
 use crate::timeline::builder::{
-    resolve_position, AuthoringCommand, TrackBuilder, TypedClipAuthoring,
+    AuthoringCommand, TrackBuilder, TypedClipAuthoring, resolve_position,
 };
 use crate::timeline::clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 use crate::timeline::compiled::{AnyCompiledTrack, CompiledTimeline, CompiledTrack};
@@ -34,17 +34,23 @@ impl LabelPath {
             return Err(TimelineError::InvalidLabelPath("empty path string".into()));
         }
         if s.starts_with(':') || s.ends_with(':') || s.contains("::::") {
-            return Err(TimelineError::InvalidLabelPath("malformed delimiter usage".into()));
+            return Err(TimelineError::InvalidLabelPath(
+                "malformed delimiter usage".into(),
+            ));
         }
         let mut segments = Vec::new();
         for seg in s.split("::") {
             if seg.is_empty() || seg.contains(':') {
-                return Err(TimelineError::InvalidLabelPath("empty or invalid segment".into()));
+                return Err(TimelineError::InvalidLabelPath(
+                    "empty or invalid segment".into(),
+                ));
             }
             segments.push(seg.to_string());
         }
         if segments.is_empty() {
-            return Err(TimelineError::InvalidLabelPath("no valid segments found".into()));
+            return Err(TimelineError::InvalidLabelPath(
+                "no valid segments found".into(),
+            ));
         }
         Ok(Self { segments })
     }
@@ -68,7 +74,9 @@ impl LabelPath {
     pub fn join(&self, child: &str) -> Result<Self, TimelineError> {
         let child = child.trim();
         if child.is_empty() || child.contains(':') {
-            return Err(TimelineError::InvalidLabelPath("invalid child segment".into()));
+            return Err(TimelineError::InvalidLabelPath(
+                "invalid child segment".into(),
+            ));
         }
         let mut segments = self.segments.clone();
         segments.push(child.to_string());
@@ -205,12 +213,8 @@ impl<T: Interpolate + Send + Sync + 'static> AnyTrackNode for TrackNode<T> {
                 authoring.resolve_duration();
                 authoring.validate()?;
 
-                let start_time = resolve_position(
-                    authoring.position(),
-                    labels,
-                    recent_clip,
-                    track_duration,
-                )?;
+                let start_time =
+                    resolve_position(authoring.position(), labels, recent_clip, track_duration)?;
                 let duration = authoring.duration();
                 let end_time = start_time + duration;
 
@@ -442,7 +446,10 @@ impl TimelineTreeIr {
     }
 
     /// Compiles this authoring IR tree into an immutable execution snapshot with explicit `epoch`.
-    pub fn compile_with_epoch(&self, epoch: u64) -> Result<CompiledTimelineSnapshot, TimelineError> {
+    pub fn compile_with_epoch(
+        &self,
+        epoch: u64,
+    ) -> Result<CompiledTimelineSnapshot, TimelineError> {
         compile_ir_to_snapshot_with_epoch(self.clone(), epoch)
     }
 }
@@ -478,11 +485,8 @@ impl TimelineTreeBuilder {
         let name_str = name.into();
         let mut tb = crate::timeline::builder::TimelineBuilder::new();
         tb.set_initial_value(name_str.clone(), initial_value.clone());
-        let mut track_builder = TrackBuilder::new(
-            &mut tb,
-            name_str.clone(),
-            Some(initial_value.clone()),
-        );
+        let mut track_builder =
+            TrackBuilder::new(&mut tb, name_str.clone(), Some(initial_value.clone()));
         init(&mut track_builder);
         let track_node = TrackNode {
             name: name_str,
@@ -561,7 +565,11 @@ impl TimelineTreeBuilder {
             name_str.clone(),
             position.into(),
             duration,
-            ClipKind::Spanned(SpannedClipKind::Tween { from: from.clone(), to, ease }),
+            ClipKind::Spanned(SpannedClipKind::Tween {
+                from: from.clone(),
+                to,
+                ease,
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.nodes,
@@ -584,7 +592,9 @@ impl TimelineTreeBuilder {
             name_str.clone(),
             position.into(),
             Duration::ZERO,
-            ClipKind::Instant(InstantClipKind::Set { value: value.clone() }),
+            ClipKind::Instant(InstantClipKind::Set {
+                value: value.clone(),
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.nodes,
@@ -608,7 +618,9 @@ impl TimelineTreeBuilder {
             name_str.clone(),
             position.into(),
             duration,
-            ClipKind::Spanned(SpannedClipKind::Hold { value: value.clone() }),
+            ClipKind::Spanned(SpannedClipKind::Hold {
+                value: value.clone(),
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.nodes,
@@ -753,18 +765,16 @@ impl SubTimelineBuilder {
         let name_str = name.into();
         let mut tb = crate::timeline::builder::TimelineBuilder::new();
         tb.set_initial_value(name_str.clone(), initial_value.clone());
-        let mut track_builder = TrackBuilder::new(
-            &mut tb,
-            name_str.clone(),
-            Some(initial_value.clone()),
-        );
+        let mut track_builder =
+            TrackBuilder::new(&mut tb, name_str.clone(), Some(initial_value.clone()));
         init(&mut track_builder);
         let track_node = TrackNode {
             name: name_str,
             initial_value,
             commands: tb.commands,
         };
-        self.children.push(TimelineNode::Track(Box::new(track_node)));
+        self.children
+            .push(TimelineNode::Track(Box::new(track_node)));
         self
     }
 
@@ -803,7 +813,11 @@ impl SubTimelineBuilder {
             name_str.clone(),
             position.into(),
             duration,
-            ClipKind::Spanned(SpannedClipKind::Tween { from: from.clone(), to, ease }),
+            ClipKind::Spanned(SpannedClipKind::Tween {
+                from: from.clone(),
+                to,
+                ease,
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.children,
@@ -826,7 +840,9 @@ impl SubTimelineBuilder {
             name_str.clone(),
             position.into(),
             Duration::ZERO,
-            ClipKind::Instant(InstantClipKind::Set { value: value.clone() }),
+            ClipKind::Instant(InstantClipKind::Set {
+                value: value.clone(),
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.children,
@@ -850,7 +866,9 @@ impl SubTimelineBuilder {
             name_str.clone(),
             position.into(),
             duration,
-            ClipKind::Spanned(SpannedClipKind::Hold { value: value.clone() }),
+            ClipKind::Spanned(SpannedClipKind::Hold {
+                value: value.clone(),
+            }),
         );
         append_clip_command_to_nodes(
             &mut self.children,
@@ -1025,7 +1043,10 @@ fn raw_track_in_nodes<T: Interpolate + Send + Sync + 'static>(
     let existing_initial = nodes.iter().find_map(|node| {
         if let TimelineNode::Track(t) = node {
             if t.name() == name_str {
-                return t.as_any().downcast_ref::<TrackNode<T>>().map(|n| n.initial_value.clone());
+                return t
+                    .as_any()
+                    .downcast_ref::<TrackNode<T>>()
+                    .map(|n| n.initial_value.clone());
             }
         }
         None
@@ -1035,11 +1056,7 @@ fn raw_track_in_nodes<T: Interpolate + Send + Sync + 'static>(
         tb.set_initial_value(name_str.clone(), init.clone());
     }
 
-    let mut track_builder = TrackBuilder::new(
-        &mut tb,
-        name_str.clone(),
-        existing_initial.clone(),
-    );
+    let mut track_builder = TrackBuilder::new(&mut tb, name_str.clone(), existing_initial.clone());
     f(&mut track_builder);
 
     for node in nodes.iter_mut() {
@@ -1058,15 +1075,17 @@ fn raw_track_in_nodes<T: Interpolate + Send + Sync + 'static>(
             .iter()
             .find_map(|cmd| {
                 if let AuthoringCommand::Clip(c) = cmd {
-                    c.as_any().downcast_ref::<TypedClipAuthoring<T>>().map(|typed| match &typed.kind {
-                        ClipKind::Instant(InstantClipKind::Set { value }) => value.clone(),
-                        ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) => from.clone(),
-                        ClipKind::Spanned(SpannedClipKind::Hold { value }) => value.clone(),
-                        ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => {
-                            keyframes.first().unwrap().value.clone()
-                        }
-                        ClipKind::Spanned(SpannedClipKind::Spring { from, .. }) => from.clone(),
-                    })
+                    c.as_any()
+                        .downcast_ref::<TypedClipAuthoring<T>>()
+                        .map(|typed| match &typed.kind {
+                            ClipKind::Instant(InstantClipKind::Set { value }) => value.clone(),
+                            ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) => from.clone(),
+                            ClipKind::Spanned(SpannedClipKind::Hold { value }) => value.clone(),
+                            ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => {
+                                keyframes.first().unwrap().value.clone()
+                            }
+                            ClipKind::Spanned(SpannedClipKind::Spring { from, .. }) => from.clone(),
+                        })
                 } else {
                     None
                 }
@@ -1210,11 +1229,7 @@ impl CompiledTimelineSnapshot {
 
     /// Sample instantaneous position and velocity $(x(t), v(t))$ for a track by qualified name at `time`.
     #[inline]
-    pub fn sample_with_velocity_at(
-        &self,
-        name: &str,
-        time: Duration,
-    ) -> Option<(f64, f64)> {
+    pub fn sample_with_velocity_at(&self, name: &str, time: Duration) -> Option<(f64, f64)> {
         self.sample_kinematic_state(name, time)
             .map(|s| (s.position, s.velocity))
     }
@@ -1309,12 +1324,11 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedTrackCollector for TypedTrack
 
         let initial_value = match self.initial_value {
             Some(v) => v,
-            None => {
-                self.clips
-                    .first()
-                    .map(|c| c.start_value())
-                    .ok_or(TimelineError::EmptyTimeline)?
-            }
+            None => self
+                .clips
+                .first()
+                .map(|c| c.start_value())
+                .ok_or(TimelineError::EmptyTimeline)?,
         };
 
         let compiled = CompiledTrack::new(self.name, initial_value, self.clips, track_duration);
@@ -1348,7 +1362,8 @@ impl TrackCollectorMap {
                 clips: Vec::new(),
             };
             self.order.push(name.to_string());
-            self.collectors.insert(name.to_string(), Box::new(collector));
+            self.collectors
+                .insert(name.to_string(), Box::new(collector));
         }
 
         let boxed = self.collectors.get_mut(name).unwrap();
@@ -1431,12 +1446,8 @@ fn solve_phase1_sub_timeline(
     // Second pass: resolve remaining relative labels
     for (name, pos) in &sub.labels {
         if !local_labels.contains_key(name) {
-            let label_time = resolve_position(
-                pos,
-                &local_labels,
-                local_recent,
-                local_running_duration,
-            )?;
+            let label_time =
+                resolve_position(pos, &local_labels, local_recent, local_running_duration)?;
             local_labels.insert(name.clone(), label_time);
             if label_time > local_running_duration {
                 local_running_duration = label_time;
@@ -1448,9 +1459,11 @@ fn solve_phase1_sub_timeline(
 
     // Cyclic repeat expansion:
     // D_total_local = D_local + R * (D_local + delta_r)
-    let total_local_duration = if sub.repeat_count > 0 && intrinsic_local_duration > Duration::ZERO {
+    let total_local_duration = if sub.repeat_count > 0 && intrinsic_local_duration > Duration::ZERO
+    {
         let cycle_span = intrinsic_local_duration + sub.repeat_delay;
-        intrinsic_local_duration + Duration::from_secs_f64(sub.repeat_count as f64 * cycle_span.as_secs_f64())
+        intrinsic_local_duration
+            + Duration::from_secs_f64(sub.repeat_count as f64 * cycle_span.as_secs_f64())
     } else {
         intrinsic_local_duration
     };
@@ -1475,7 +1488,9 @@ fn solve_phase1_sub_timeline(
 }
 
 /// Compile hierarchical IR into flat snapshot with epoch 1.
-pub fn compile_ir_to_snapshot(ir: TimelineTreeIr) -> Result<CompiledTimelineSnapshot, TimelineError> {
+pub fn compile_ir_to_snapshot(
+    ir: TimelineTreeIr,
+) -> Result<CompiledTimelineSnapshot, TimelineError> {
     compile_ir_to_snapshot_with_epoch(ir, 1)
 }
 
@@ -1535,12 +1550,8 @@ pub fn compile_ir_to_snapshot_with_epoch(
     // Second pass: resolve remaining relative root labels
     for (name, pos) in &ir.root_labels {
         if !root_labels.contains_key(name) {
-            let label_time = resolve_position(
-                pos,
-                &root_labels,
-                root_recent,
-                root_running_duration,
-            )?;
+            let label_time =
+                resolve_position(pos, &root_labels, root_recent, root_running_duration)?;
             root_labels.insert(name.clone(), label_time);
             if label_time > root_running_duration {
                 root_running_duration = label_time;
@@ -1653,7 +1664,8 @@ fn flatten_sub_timeline(
     for (name, local_dur) in &timing.local_labels {
         let full_name = format!("{prefix}::{name}");
         let path = LabelPath::parse(&full_name)?;
-        let root_time = parent_t_eff + Duration::from_secs_f64(local_dur.as_secs_f64() / parent_s_eff);
+        let root_time =
+            parent_t_eff + Duration::from_secs_f64(local_dur.as_secs_f64() / parent_s_eff);
         compiled_labels.insert(path, root_time);
     }
 
@@ -1667,7 +1679,8 @@ fn flatten_sub_timeline(
         };
 
         // Root offset for this cycle: parent_t_eff + cycle_local_offset / parent_s_eff
-        let cycle_t_eff = parent_t_eff + Duration::from_secs_f64(cycle_local_offset.as_secs_f64() / parent_s_eff);
+        let cycle_t_eff =
+            parent_t_eff + Duration::from_secs_f64(cycle_local_offset.as_secs_f64() / parent_s_eff);
 
         for child in &sub.children {
             match child {
@@ -1690,7 +1703,10 @@ fn flatten_sub_timeline(
                         timing.local_duration,
                     )?;
 
-                    let nested_t_eff = cycle_t_eff + Duration::from_secs_f64(nested_timing.offset.as_secs_f64() / parent_s_eff);
+                    let nested_t_eff = cycle_t_eff
+                        + Duration::from_secs_f64(
+                            nested_timing.offset.as_secs_f64() / parent_s_eff,
+                        );
                     let nested_s_eff = parent_s_eff * nested.time_scale;
 
                     flatten_sub_timeline(
@@ -1713,9 +1729,9 @@ fn flatten_sub_timeline(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
     use crate::ease::Ease;
     use crate::timeline::position::Position;
+    use std::time::Duration;
 
     #[test]
     fn test_label_path_parsing_valid_and_invalid() {
@@ -1733,17 +1749,44 @@ mod tests {
         assert_eq!(joined.segments(), &["intro", "apex"]);
 
         // Invalid paths: empty, delimiters, colon misuse
-        assert!(matches!(LabelPath::parse(""), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(LabelPath::parse("::intro"), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(LabelPath::parse("intro::"), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(LabelPath::parse("intro:apex"), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(LabelPath::parse("intro:::apex"), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(LabelPath::parse("modal::::card"), Err(TimelineError::InvalidLabelPath(_))));
+        assert!(matches!(
+            LabelPath::parse(""),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            LabelPath::parse("::intro"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            LabelPath::parse("intro::"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            LabelPath::parse("intro:apex"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            LabelPath::parse("intro:::apex"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            LabelPath::parse("modal::::card"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
 
         // Join invalid
-        assert!(matches!(p1.join(""), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(p1.join("a::b"), Err(TimelineError::InvalidLabelPath(_))));
-        assert!(matches!(p1.join("a:b"), Err(TimelineError::InvalidLabelPath(_))));
+        assert!(matches!(
+            p1.join(""),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            p1.join("a::b"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
+        assert!(matches!(
+            p1.join("a:b"),
+            Err(TimelineError::InvalidLabelPath(_))
+        ));
     }
 
     #[test]
@@ -1769,19 +1812,27 @@ mod tests {
         let mut builder = TimelineTreeBuilder::new();
         builder.add_label("root_start", Position::Absolute(Duration::ZERO));
 
-        builder.sub_timeline("sub1", Position::Absolute(Duration::from_millis(200)), |sub| {
-            sub.add_label("apex", Position::Absolute(Duration::from_millis(100)));
-            sub.track("val", 0.0, |t| {
-                t.tween(50.0, Duration::from_millis(300), Ease::Linear);
-            });
-        });
+        builder.sub_timeline(
+            "sub1",
+            Position::Absolute(Duration::from_millis(200)),
+            |sub| {
+                sub.add_label("apex", Position::Absolute(Duration::from_millis(100)));
+                sub.track("val", 0.0, |t| {
+                    t.tween(50.0, Duration::from_millis(300), Ease::Linear);
+                });
+            },
+        );
 
-        builder.sub_timeline("sub2", Position::Absolute(Duration::from_millis(500)), |sub| {
-            sub.add_label("apex", Position::Absolute(Duration::from_millis(150)));
-            sub.track("val", 0.0, |t| {
-                t.tween(100.0, Duration::from_millis(300), Ease::Linear);
-            });
-        });
+        builder.sub_timeline(
+            "sub2",
+            Position::Absolute(Duration::from_millis(500)),
+            |sub| {
+                sub.add_label("apex", Position::Absolute(Duration::from_millis(150)));
+                sub.track("val", 0.0, |t| {
+                    t.tween(100.0, Duration::from_millis(300), Ease::Linear);
+                });
+            },
+        );
 
         let snapshot = builder.compile().unwrap();
 
@@ -1792,8 +1843,14 @@ mod tests {
         assert_eq!(snapshot.label(&path_root), Some(Duration::ZERO));
         assert_eq!(snapshot.label(&path_sub1), Some(Duration::from_millis(300))); // 200 + 100
         assert_eq!(snapshot.label(&path_sub2), Some(Duration::from_millis(650))); // 500 + 150
-        assert_eq!(snapshot.label_str("sub1::apex"), Some(Duration::from_millis(300)));
-        assert_eq!(snapshot.label_str("sub2::apex"), Some(Duration::from_millis(650)));
+        assert_eq!(
+            snapshot.label_str("sub1::apex"),
+            Some(Duration::from_millis(300))
+        );
+        assert_eq!(
+            snapshot.label_str("sub2::apex"),
+            Some(Duration::from_millis(650))
+        );
     }
 
     #[test]
@@ -1801,12 +1858,16 @@ mod tests {
         let mut builder = TimelineTreeBuilder::new();
 
         // sub running at time_scale = 0.5 dilates 400ms duration into 800ms parent span
-        builder.sub_timeline("slow", Position::Absolute(Duration::from_millis(100)), |sub| {
-            sub.set_time_scale(0.5).unwrap();
-            sub.track("x", 0.0, |t| {
-                t.tween(10.0, Duration::from_millis(400), Ease::Linear);
-            });
-        });
+        builder.sub_timeline(
+            "slow",
+            Position::Absolute(Duration::from_millis(100)),
+            |sub| {
+                sub.set_time_scale(0.5).unwrap();
+                sub.track("x", 0.0, |t| {
+                    t.tween(10.0, Duration::from_millis(400), Ease::Linear);
+                });
+            },
+        );
 
         let snapshot = builder.compile().unwrap();
         // 100ms offset + 400ms / 0.5 = 900ms total root duration
@@ -1817,15 +1878,29 @@ mod tests {
     fn test_multi_level_nested_timeline_authoring_and_sampling() {
         let mut builder = TimelineTreeBuilder::new();
 
-        builder.sub_timeline("outer", Position::Absolute(Duration::from_millis(100)), |outer| {
-            outer.set_time_scale(2.0).unwrap();
-            outer.sub_timeline("inner", Position::Absolute(Duration::from_millis(200)), |inner| {
-                inner.set_time_scale(0.5).unwrap();
-                inner.track("val", 10.0f64, |t| {
-                    t.from_to(10.0, 50.0, Duration::from_millis(400), Ease::Linear, Position::Absolute(Duration::ZERO));
-                });
-            });
-        });
+        builder.sub_timeline(
+            "outer",
+            Position::Absolute(Duration::from_millis(100)),
+            |outer| {
+                outer.set_time_scale(2.0).unwrap();
+                outer.sub_timeline(
+                    "inner",
+                    Position::Absolute(Duration::from_millis(200)),
+                    |inner| {
+                        inner.set_time_scale(0.5).unwrap();
+                        inner.track("val", 10.0f64, |t| {
+                            t.from_to(
+                                10.0,
+                                50.0,
+                                Duration::from_millis(400),
+                                Ease::Linear,
+                                Position::Absolute(Duration::ZERO),
+                            );
+                        });
+                    },
+                );
+            },
+        );
 
         let snapshot = builder.compile().unwrap();
         assert!(snapshot.has_track("outer::inner::val"));
@@ -1836,15 +1911,21 @@ mod tests {
         assert_eq!(snapshot.duration(), Duration::from_millis(600));
 
         // Sampling pre-roll
-        let val_pre = snapshot.sample_track::<f64>("outer::inner::val", Duration::from_millis(150)).unwrap();
+        let val_pre = snapshot
+            .sample_track::<f64>("outer::inner::val", Duration::from_millis(150))
+            .unwrap();
         assert_eq!(val_pre, 10.0);
 
         // Sampling midpoint: 200ms + 200ms = 400ms -> 50% between 10.0 and 50.0 = 30.0
-        let val_mid = snapshot.sample_track::<f64>("outer::inner::val", Duration::from_millis(400)).unwrap();
+        let val_mid = snapshot
+            .sample_track::<f64>("outer::inner::val", Duration::from_millis(400))
+            .unwrap();
         assert!((val_mid - 30.0).abs() < 1e-9);
 
         // Sampling post-roll
-        let val_post = snapshot.sample_track::<f64>("outer::inner::val", Duration::from_millis(700)).unwrap();
+        let val_post = snapshot
+            .sample_track::<f64>("outer::inner::val", Duration::from_millis(700))
+            .unwrap();
         assert_eq!(val_post, 50.0);
     }
 
@@ -1866,26 +1947,37 @@ mod tests {
         assert_eq!(snapshot.duration(), Duration::from_millis(700));
 
         // Cycle 0 midpoint (150ms) -> 0.5
-        let val_c0 = snapshot.sample_track::<f64>("card::alpha", Duration::from_millis(150)).unwrap();
+        let val_c0 = snapshot
+            .sample_track::<f64>("card::alpha", Duration::from_millis(150))
+            .unwrap();
         assert!((val_c0 - 0.5).abs() < 1e-9);
 
         // Gap between cycles (350ms) -> forward fill 1.0
-        let val_gap = snapshot.sample_track::<f64>("card::alpha", Duration::from_millis(350)).unwrap();
+        let val_gap = snapshot
+            .sample_track::<f64>("card::alpha", Duration::from_millis(350))
+            .unwrap();
         assert_eq!(val_gap, 1.0);
 
         // Cycle 1 midpoint (400ms + 150ms = 550ms) -> 0.5
-        let val_c1 = snapshot.sample_track::<f64>("card::alpha", Duration::from_millis(550)).unwrap();
+        let val_c1 = snapshot
+            .sample_track::<f64>("card::alpha", Duration::from_millis(550))
+            .unwrap();
         assert!((val_c1 - 0.5).abs() < 1e-9);
 
         // Post-roll (800ms) -> 1.0
-        let val_post = snapshot.sample_track::<f64>("card::alpha", Duration::from_millis(800)).unwrap();
+        let val_post = snapshot
+            .sample_track::<f64>("card::alpha", Duration::from_millis(800))
+            .unwrap();
         assert_eq!(val_post, 1.0);
     }
 
     #[test]
     fn test_empty_timeline_error_rejection() {
         let builder = TimelineTreeBuilder::new();
-        assert!(matches!(builder.compile(), Err(TimelineError::EmptyTimeline)));
+        assert!(matches!(
+            builder.compile(),
+            Err(TimelineError::EmptyTimeline)
+        ));
     }
 
     #[test]
@@ -1893,13 +1985,28 @@ mod tests {
         let mut builder = TimelineTreeBuilder::new();
         builder.sub_timeline("card", Position::Absolute(Duration::ZERO), |sub| {
             sub.track("alpha", 0.0f64, |t| {
-                t.from_to(0.0, 1.0, Duration::from_millis(500), Ease::Linear, Position::Absolute(Duration::ZERO));
+                t.from_to(
+                    0.0,
+                    1.0,
+                    Duration::from_millis(500),
+                    Ease::Linear,
+                    Position::Absolute(Duration::ZERO),
+                );
                 // Overlaps! [200ms, 700ms) overlaps with [0ms, 500ms)
-                t.from_to(0.5, 2.0, Duration::from_millis(500), Ease::Linear, Position::Absolute(Duration::from_millis(200)));
+                t.from_to(
+                    0.5,
+                    2.0,
+                    Duration::from_millis(500),
+                    Ease::Linear,
+                    Position::Absolute(Duration::from_millis(200)),
+                );
             });
         });
 
-        assert!(matches!(builder.compile(), Err(TimelineError::TrackIntervalOverlap { .. })));
+        assert!(matches!(
+            builder.compile(),
+            Err(TimelineError::TrackIntervalOverlap { .. })
+        ));
     }
 
     #[test]
@@ -1927,7 +2034,10 @@ mod tests {
         builder.add_label("root_label", Position::Absolute(Duration::from_millis(50)));
         builder.sub_timeline("sub", Position::Absolute(Duration::ZERO), |sub| {
             let _ = sub.set_time_scale(2.5);
-            sub.add_label("child_label", Position::Absolute(Duration::from_millis(100)));
+            sub.add_label(
+                "child_label",
+                Position::Absolute(Duration::from_millis(100)),
+            );
             sub.track("pos", 0.0f64, |t| {
                 t.tween(100.0, Duration::from_millis(200), Ease::Linear);
             });

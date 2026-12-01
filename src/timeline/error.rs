@@ -73,7 +73,10 @@ impl std::fmt::Display for TimelineError {
                 write!(f, "Invalid time scale: {msg}")
             }
             Self::ActiveIntervalOverlapConflict => {
-                write!(f, "Active interval overlap conflict during dynamic mutation")
+                write!(
+                    f,
+                    "Active interval overlap conflict during dynamic mutation"
+                )
             }
         }
     }

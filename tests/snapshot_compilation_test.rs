@@ -1,9 +1,9 @@
 //! Integration tests for CompiledTimelineSnapshot flattening compilation and zero-allocation sampling sweeps.
 
-use std::time::Duration;
 use kinetocore::ease::Ease;
 use kinetocore::timeline::position::Position;
 use kinetocore::timeline::tree::TimelineTreeBuilder;
+use std::time::Duration;
 
 #[test]
 fn test_flattening_compiler_produces_flat_tracks_and_labels() {
@@ -14,17 +14,25 @@ fn test_flattening_compiler_produces_flat_tracks_and_labels() {
         t.tween(1.0, Duration::from_millis(300), Ease::Linear);
     });
 
-    builder.sub_timeline("card", Position::Absolute(Duration::from_millis(200)), |sub| {
-        sub.add_label("flip_start", Position::Absolute(Duration::from_millis(50)));
-        sub.track("rotation", 0.0f64, |t| {
-            t.tween(180.0, Duration::from_millis(400), Ease::Linear);
-        });
-        sub.sub_timeline("badge", Position::Absolute(Duration::from_millis(100)), |badge| {
-            badge.track("scale", 1.0f32, |t| {
-                t.tween(1.5, Duration::from_millis(200), Ease::Linear);
+    builder.sub_timeline(
+        "card",
+        Position::Absolute(Duration::from_millis(200)),
+        |sub| {
+            sub.add_label("flip_start", Position::Absolute(Duration::from_millis(50)));
+            sub.track("rotation", 0.0f64, |t| {
+                t.tween(180.0, Duration::from_millis(400), Ease::Linear);
             });
-        });
-    });
+            sub.sub_timeline(
+                "badge",
+                Position::Absolute(Duration::from_millis(100)),
+                |badge| {
+                    badge.track("scale", 1.0f32, |t| {
+                        t.tween(1.5, Duration::from_millis(200), Ease::Linear);
+                    });
+                },
+            );
+        },
+    );
 
     let snapshot = builder.compile().expect("compilation succeeds");
 
@@ -37,19 +45,32 @@ fn test_flattening_compiler_produces_flat_tracks_and_labels() {
     // Labels flattened with qualified paths
     assert!(snapshot.label_str("root_start").is_some());
     assert!(snapshot.label_str("card::flip_start").is_some());
-    assert_eq!(snapshot.label_str("card::flip_start"), Some(Duration::from_millis(250)));
+    assert_eq!(
+        snapshot.label_str("card::flip_start"),
+        Some(Duration::from_millis(250))
+    );
 }
 
 #[test]
 fn test_thousand_frame_sampling_sweep_matches_analytical_targets() {
     let mut builder = TimelineTreeBuilder::new();
 
-    builder.sub_timeline("motion", Position::Absolute(Duration::from_millis(100)), |sub| {
-        sub.set_time_scale(2.0).unwrap(); // 2x speed: 1.0s clip completes in 0.5s root time
-        sub.track("pos", 0.0f64, |t| {
-            t.from_to(0.0, 1000.0, Duration::from_secs(1), Ease::Linear, Position::Absolute(Duration::ZERO));
-        });
-    });
+    builder.sub_timeline(
+        "motion",
+        Position::Absolute(Duration::from_millis(100)),
+        |sub| {
+            sub.set_time_scale(2.0).unwrap(); // 2x speed: 1.0s clip completes in 0.5s root time
+            sub.track("pos", 0.0f64, |t| {
+                t.from_to(
+                    0.0,
+                    1000.0,
+                    Duration::from_secs(1),
+                    Ease::Linear,
+                    Position::Absolute(Duration::ZERO),
+                );
+            });
+        },
+    );
 
     let snapshot = builder.compile().expect("compilation succeeds");
     assert_eq!(snapshot.duration(), Duration::from_millis(600)); // 100ms offset + 500ms span

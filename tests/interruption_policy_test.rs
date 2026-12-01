@@ -4,8 +4,8 @@ use std::time::Duration;
 
 use kinetocore::ease::Ease;
 use kinetocore::physics::{
-    interrupt_inertia, interrupt_spring, InertiaConfig, InterruptionOutcome, InterruptionPolicy,
-    KinematicState,
+    InertiaConfig, InterruptionOutcome, InterruptionPolicy, KinematicState, interrupt_inertia,
+    interrupt_spring,
 };
 use kinetocore::spring::SpringConfig;
 use kinetocore::timeline::{Timeline, TimelineBuilder};
@@ -33,14 +33,17 @@ fn test_interruption_policy_default_and_predicates() {
 fn test_timeline_pause_interruption() {
     let mut builder = TimelineBuilder::new();
     builder.track::<f64>("x", |t| {
-        t.set(0.0, kinetocore::timeline::Position::Absolute(Duration::ZERO))
-            .from_to(
-                0.0,
-                200.0,
-                Duration::from_secs(2),
-                Ease::Linear,
-                kinetocore::timeline::Position::RecentEnd,
-            );
+        t.set(
+            0.0,
+            kinetocore::timeline::Position::Absolute(Duration::ZERO),
+        )
+        .from_to(
+            0.0,
+            200.0,
+            Duration::from_secs(2),
+            Ease::Linear,
+            kinetocore::timeline::Position::RecentEnd,
+        );
     });
 
     let mut timeline = Timeline::new(builder.compile().unwrap());
@@ -76,14 +79,17 @@ fn test_timeline_pause_interruption() {
 fn test_timeline_retarget_interruption() {
     let mut builder = TimelineBuilder::new();
     builder.track::<f64>("x", |t| {
-        t.set(0.0, kinetocore::timeline::Position::Absolute(Duration::ZERO))
-            .from_to(
-                0.0,
-                100.0,
-                Duration::from_secs(1),
-                Ease::Linear,
-                kinetocore::timeline::Position::RecentEnd,
-            );
+        t.set(
+            0.0,
+            kinetocore::timeline::Position::Absolute(Duration::ZERO),
+        )
+        .from_to(
+            0.0,
+            100.0,
+            Duration::from_secs(1),
+            Ease::Linear,
+            kinetocore::timeline::Position::RecentEnd,
+        );
     });
 
     let mut timeline = Timeline::new(builder.compile().unwrap());
@@ -125,14 +131,17 @@ fn test_timeline_retarget_interruption() {
 fn test_timeline_cancel_interruption() {
     let mut builder = TimelineBuilder::new();
     builder.track::<f64>("x", |t| {
-        t.set(0.0, kinetocore::timeline::Position::Absolute(Duration::ZERO))
-            .from_to(
-                0.0,
-                100.0,
-                Duration::from_secs(1),
-                Ease::Linear,
-                kinetocore::timeline::Position::RecentEnd,
-            );
+        t.set(
+            0.0,
+            kinetocore::timeline::Position::Absolute(Duration::ZERO),
+        )
+        .from_to(
+            0.0,
+            100.0,
+            Duration::from_secs(1),
+            Ease::Linear,
+            kinetocore::timeline::Position::RecentEnd,
+        );
     });
 
     let mut timeline = Timeline::new(builder.compile().unwrap());
@@ -165,15 +174,18 @@ fn test_interrupt_spring_and_inertia_outcomes() {
     let inertia_config = InertiaConfig::from_tau(0.35);
 
     // 1. Spring Pause
-    let outcome = interrupt_spring(InterruptionPolicy::Pause, &state, 100.0, spring_config).unwrap();
+    let outcome =
+        interrupt_spring(InterruptionPolicy::Pause, &state, 100.0, spring_config).unwrap();
     assert_eq!(outcome, InterruptionOutcome::Paused(state));
 
     // 2. Spring Cancel
-    let outcome = interrupt_spring(InterruptionPolicy::Cancel, &state, 100.0, spring_config).unwrap();
+    let outcome =
+        interrupt_spring(InterruptionPolicy::Cancel, &state, 100.0, spring_config).unwrap();
     assert_eq!(outcome, InterruptionOutcome::Canceled(state));
 
     // 3. Spring Retarget
-    let outcome = interrupt_spring(InterruptionPolicy::Retarget, &state, 100.0, spring_config).unwrap();
+    let outcome =
+        interrupt_spring(InterruptionPolicy::Retarget, &state, 100.0, spring_config).unwrap();
     match outcome {
         InterruptionOutcome::RetargetedSpring(s) => {
             assert_eq!(s.initial_position(), 50.0);

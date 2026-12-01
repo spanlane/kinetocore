@@ -20,14 +20,13 @@ fn test_heterogeneous_multi_track_compilation() {
         })
         .add_label("x_moved", Position::RecentEnd)
         .track::<f32>("opacity", |t| {
-            t.set(0.0, Position::Absolute(Duration::ZERO))
-                .from_to(
-                    0.0,
-                    1.0,
-                    Duration::from_millis(800),
-                    Ease::CubicInOut,
-                    Position::Label("x_moved".to_string()),
-                );
+            t.set(0.0, Position::Absolute(Duration::ZERO)).from_to(
+                0.0,
+                1.0,
+                Duration::from_millis(800),
+                Ease::CubicInOut,
+                Position::Label("x_moved".to_string()),
+            );
         })
         .track::<[f32; 3]>("rgb", |t| {
             t.set([1.0, 0.0, 0.0], Position::Absolute(Duration::ZERO))
@@ -46,10 +45,7 @@ fn test_heterogeneous_multi_track_compilation() {
     let compiled = builder.compile().expect("compilation should succeed");
 
     assert_eq!(compiled.track_count(), 3);
-    assert_eq!(
-        compiled.label("x_moved"),
-        Some(Duration::from_millis(1500))
-    );
+    assert_eq!(compiled.label("x_moved"), Some(Duration::from_millis(1500)));
 
     // translation_x: [0s, 0s], [0s, 1s], [1s, 1.5s] -> track dur = 1.5s
     let tx = compiled.track::<f64>("translation_x").unwrap();

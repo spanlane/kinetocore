@@ -51,10 +51,22 @@ fn test_ring_buffer_circular_overwrite() {
     assert_eq!(buffer.newest(), Some((50.0, Duration::from_millis(50))));
 
     // Verify indexing from newest: 0=50, 1=40, 2=30, 3=20
-    assert_eq!(buffer.sample_from_newest(0), Some((50.0, Duration::from_millis(50))));
-    assert_eq!(buffer.sample_from_newest(1), Some((40.0, Duration::from_millis(40))));
-    assert_eq!(buffer.sample_from_newest(2), Some((30.0, Duration::from_millis(30))));
-    assert_eq!(buffer.sample_from_newest(3), Some((20.0, Duration::from_millis(20))));
+    assert_eq!(
+        buffer.sample_from_newest(0),
+        Some((50.0, Duration::from_millis(50)))
+    );
+    assert_eq!(
+        buffer.sample_from_newest(1),
+        Some((40.0, Duration::from_millis(40)))
+    );
+    assert_eq!(
+        buffer.sample_from_newest(2),
+        Some((30.0, Duration::from_millis(30)))
+    );
+    assert_eq!(
+        buffer.sample_from_newest(3),
+        Some((20.0, Duration::from_millis(20)))
+    );
     assert_eq!(buffer.sample_from_newest(4), None);
 }
 

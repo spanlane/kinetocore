@@ -9,7 +9,7 @@ use crate::ease::Ease;
 use crate::interpolate::Interpolate;
 use crate::spring::SpringConfig;
 use crate::timeline::builder::{
-    resolve_position, AuthoringCommand, ErasedClipAuthoring, TypedClipAuthoring,
+    AuthoringCommand, ErasedClipAuthoring, TypedClipAuthoring, resolve_position,
 };
 use crate::timeline::clip::{ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 use crate::timeline::error::TimelineError;
@@ -502,12 +502,26 @@ impl TimelineGraphMutator {
                             }
 
                             if let Some(idx) = insert_idx {
-                                if let Some(typed) = insert.clip.as_any().downcast_ref::<TypedClipAuthoring<f64>>() {
-                                    if let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) = &typed.kind {
+                                if let Some(typed) = insert
+                                    .clip
+                                    .as_any()
+                                    .downcast_ref::<TypedClipAuthoring<f64>>()
+                                {
+                                    if let ClipKind::Spanned(SpannedClipKind::Tween {
+                                        to, ..
+                                    }) = &typed.kind
+                                    {
                                         adapt_subsequent_clip_c0(track_node, idx, *to);
                                     }
-                                } else if let Some(typed) = insert.clip.as_any().downcast_ref::<TypedClipAuthoring<f32>>() {
-                                    if let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) = &typed.kind {
+                                } else if let Some(typed) = insert
+                                    .clip
+                                    .as_any()
+                                    .downcast_ref::<TypedClipAuthoring<f32>>()
+                                {
+                                    if let ClipKind::Spanned(SpannedClipKind::Tween {
+                                        to, ..
+                                    }) = &typed.kind
+                                    {
                                         adapt_subsequent_clip_c0_f32(track_node, idx, *to);
                                     }
                                 }
@@ -522,11 +536,8 @@ impl TimelineGraphMutator {
 
                 // If fully in the past (resolved_end < current_time) or in future:
                 // Non-retroactive invariant: insert into IR without modifying past state or dispatching callbacks.
-                let track_node = find_or_create_track_mut(
-                    &mut self.ir.root_nodes,
-                    &track_name,
-                    &*insert.clip,
-                )?;
+                let track_node =
+                    find_or_create_track_mut(&mut self.ir.root_nodes, &track_name, &*insert.clip)?;
                 track_node.add_command(AuthoringCommand::Clip(insert.clip));
                 Ok(None)
             }
@@ -635,10 +646,11 @@ fn remove_by_target(
             for i in 0..track.command_count() {
                 if let Some(cmd) = track.get_command(i)
                     && let AuthoringCommand::Clip(c) = cmd
-                        && c.clip_id() == id.0 {
-                            found_idx = Some(i);
-                            break;
-                        }
+                    && c.clip_id() == id.0
+                {
+                    found_idx = Some(i);
+                    break;
+                }
             }
             if let Some(idx) = found_idx {
                 track.remove_command(idx)?;
@@ -671,9 +683,10 @@ fn find_index_by_target(
             for i in 0..track.command_count() {
                 if let Some(cmd) = track.get_command(i)
                     && let AuthoringCommand::Clip(c) = cmd
-                        && c.clip_id() == id.0 {
-                            return Ok(i);
-                        }
+                    && c.clip_id() == id.0
+                {
+                    return Ok(i);
+                }
             }
             Err(TimelineError::InvalidPosition(format!(
                 "clip with id {id} not found on track '{}'",
@@ -778,10 +791,7 @@ fn adapt_clip_c0_continuity(
     new_start: Duration,
     new_duration: Duration,
 ) {
-    if let Some(typed) = clip
-        .as_any_mut()
-        .downcast_mut::<TypedClipAuthoring<f64>>()
-    {
+    if let Some(typed) = clip.as_any_mut().downcast_mut::<TypedClipAuthoring<f64>>() {
         if let Some(current_val) = current_snapshot.sample_track::<f64>(track_name, current_time) {
             typed.set_position(Position::Absolute(new_start));
             typed.set_duration(new_duration);
@@ -789,16 +799,15 @@ fn adapt_clip_c0_continuity(
                 *from = current_val;
             }
         }
-    } else if let Some(typed) = clip
-        .as_any_mut()
-        .downcast_mut::<TypedClipAuthoring<f32>>()
-        && let Some(current_val) = current_snapshot.sample_track::<f32>(track_name, current_time) {
-            typed.set_position(Position::Absolute(new_start));
-            typed.set_duration(new_duration);
-            if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind {
-                *from = current_val;
-            }
+    } else if let Some(typed) = clip.as_any_mut().downcast_mut::<TypedClipAuthoring<f32>>()
+        && let Some(current_val) = current_snapshot.sample_track::<f32>(track_name, current_time)
+    {
+        typed.set_position(Position::Absolute(new_start));
+        typed.set_duration(new_duration);
+        if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind {
+            *from = current_val;
         }
+    }
 }
 
 fn adapt_subsequent_clip_c0(
@@ -813,7 +822,8 @@ fn adapt_subsequent_clip_c0(
                     .as_any_mut()
                     .downcast_mut::<TypedClipAuthoring<f64>>()
                 {
-                    if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind {
+                    if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind
+                    {
                         *from = spliced_to;
                     }
                 }
@@ -834,7 +844,8 @@ fn adapt_subsequent_clip_c0_f32(
                     .as_any_mut()
                     .downcast_mut::<TypedClipAuthoring<f32>>()
                 {
-                    if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind {
+                    if let ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) = &mut typed.kind
+                    {
                         *from = spliced_to;
                     }
                 }
@@ -869,42 +880,43 @@ fn truncate_active_clips(
                     &labels_map,
                     recent_clip,
                     track_duration,
-                ) {
-                    let mut dur = authoring.duration();
-                    let end = start + dur;
+                )
+            {
+                let mut dur = authoring.duration();
+                let end = start + dur;
 
-                    if start == current_time && end > current_time {
-                        to_remove.push(idx);
-                        if insert_pos.is_none() {
-                            insert_pos = Some(idx);
-                        }
-                    } else if start < current_time && end > current_time {
-                        let truncated_dur = current_time - start;
-                        authoring.set_duration(truncated_dur);
-                        dur = truncated_dur;
-                        if let Some(current_val) =
-                            current_snapshot.sample_track::<f64>(track_name, current_time)
-                            && let Some(typed) = authoring
-                                .as_any_mut()
-                                .downcast_mut::<TypedClipAuthoring<f64>>()
-                                && let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) =
-                                    &mut typed.kind
-                                {
-                                    *to = current_val;
-                                }
-                        if insert_pos.is_none() {
-                            insert_pos = Some(idx + 1);
-                        }
-                    } else if start >= current_time && start < new_end {
-                        to_remove.push(idx);
+                if start == current_time && end > current_time {
+                    to_remove.push(idx);
+                    if insert_pos.is_none() {
+                        insert_pos = Some(idx);
                     }
-
-                    recent_clip = Some((start, dur));
-                    let actual_end = start + dur;
-                    if actual_end > track_duration {
-                        track_duration = actual_end;
+                } else if start < current_time && end > current_time {
+                    let truncated_dur = current_time - start;
+                    authoring.set_duration(truncated_dur);
+                    dur = truncated_dur;
+                    if let Some(current_val) =
+                        current_snapshot.sample_track::<f64>(track_name, current_time)
+                        && let Some(typed) = authoring
+                            .as_any_mut()
+                            .downcast_mut::<TypedClipAuthoring<f64>>()
+                        && let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) =
+                            &mut typed.kind
+                    {
+                        *to = current_val;
                     }
+                    if insert_pos.is_none() {
+                        insert_pos = Some(idx + 1);
+                    }
+                } else if start >= current_time && start < new_end {
+                    to_remove.push(idx);
                 }
+
+                recent_clip = Some((start, dur));
+                let actual_end = start + dur;
+                if actual_end > track_duration {
+                    track_duration = actual_end;
+                }
+            }
         }
         for idx in to_remove.into_iter().rev() {
             track_ref.commands.remove(idx);
@@ -923,42 +935,43 @@ fn truncate_active_clips(
                     &labels_map,
                     recent_clip,
                     track_duration,
-                ) {
-                    let mut dur = authoring.duration();
-                    let end = start + dur;
+                )
+            {
+                let mut dur = authoring.duration();
+                let end = start + dur;
 
-                    if start == current_time && end > current_time {
-                        to_remove.push(idx);
-                        if insert_pos.is_none() {
-                            insert_pos = Some(idx);
-                        }
-                    } else if start < current_time && end > current_time {
-                        let truncated_dur = current_time - start;
-                        authoring.set_duration(truncated_dur);
-                        dur = truncated_dur;
-                        if let Some(current_val) =
-                            current_snapshot.sample_track::<f32>(track_name, current_time)
-                            && let Some(typed) = authoring
-                                .as_any_mut()
-                                .downcast_mut::<TypedClipAuthoring<f32>>()
-                                && let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) =
-                                    &mut typed.kind
-                                {
-                                    *to = current_val;
-                                }
-                        if insert_pos.is_none() {
-                            insert_pos = Some(idx + 1);
-                        }
-                    } else if start >= current_time && start < new_end {
-                        to_remove.push(idx);
+                if start == current_time && end > current_time {
+                    to_remove.push(idx);
+                    if insert_pos.is_none() {
+                        insert_pos = Some(idx);
                     }
-
-                    recent_clip = Some((start, dur));
-                    let actual_end = start + dur;
-                    if actual_end > track_duration {
-                        track_duration = actual_end;
+                } else if start < current_time && end > current_time {
+                    let truncated_dur = current_time - start;
+                    authoring.set_duration(truncated_dur);
+                    dur = truncated_dur;
+                    if let Some(current_val) =
+                        current_snapshot.sample_track::<f32>(track_name, current_time)
+                        && let Some(typed) = authoring
+                            .as_any_mut()
+                            .downcast_mut::<TypedClipAuthoring<f32>>()
+                        && let ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) =
+                            &mut typed.kind
+                    {
+                        *to = current_val;
                     }
+                    if insert_pos.is_none() {
+                        insert_pos = Some(idx + 1);
+                    }
+                } else if start >= current_time && start < new_end {
+                    to_remove.push(idx);
                 }
+
+                recent_clip = Some((start, dur));
+                let actual_end = start + dur;
+                if actual_end > track_duration {
+                    track_duration = actual_end;
+                }
+            }
         }
         for idx in to_remove.into_iter().rev() {
             track_ref.commands.remove(idx);
@@ -1108,7 +1121,8 @@ impl DynamicTimeline {
     /// Sample track `name` at the current transport playhead time.
     #[inline]
     pub fn sample<T: Interpolate + 'static>(&self, name: &str) -> Option<T> {
-        self.current_snapshot.sample_track::<T>(name, self.transport.time())
+        self.current_snapshot
+            .sample_track::<T>(name, self.transport.time())
     }
 
     /// Statelessly sample track `name` at an arbitrary timestamp `time`.
@@ -1119,8 +1133,12 @@ impl DynamicTimeline {
 
     /// Sample instantaneous kinematic state for an `f64` track at current playhead time.
     #[inline]
-    pub fn sample_kinematic_state(&self, name: &str) -> Option<crate::physics::state::KinematicState> {
-        self.current_snapshot.sample_kinematic_state(name, self.transport.time())
+    pub fn sample_kinematic_state(
+        &self,
+        name: &str,
+    ) -> Option<crate::physics::state::KinematicState> {
+        self.current_snapshot
+            .sample_kinematic_state(name, self.transport.time())
     }
 
     /// Sample instantaneous kinematic state for an `f64` track at arbitrary timestamp `time`.
@@ -1136,7 +1154,8 @@ impl DynamicTimeline {
     /// Sample instantaneous position and velocity for an `f64` track at current playhead time.
     #[inline]
     pub fn sample_with_velocity(&self, name: &str) -> Option<(f64, f64)> {
-        self.current_snapshot.sample_with_velocity_at(name, self.transport.time())
+        self.current_snapshot
+            .sample_with_velocity_at(name, self.transport.time())
     }
 
     /// Sample instantaneous position and velocity for an `f64` track at timestamp `time`.
@@ -1154,7 +1173,13 @@ impl DynamicTimeline {
     pub fn mutate(
         &mut self,
         mutation: TimelineMutation,
-    ) -> Result<(Arc<CompiledTimelineSnapshot>, Option<TargetOwnershipHandoff>), TimelineError> {
+    ) -> Result<
+        (
+            Arc<CompiledTimelineSnapshot>,
+            Option<TargetOwnershipHandoff>,
+        ),
+        TimelineError,
+    > {
         let current_time = self.transport.time();
         let was_playing = self.transport.is_playing();
         let mut staged_mutator = self.mutator.clone();

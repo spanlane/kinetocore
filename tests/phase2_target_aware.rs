@@ -12,8 +12,8 @@ fn test_to_tween_lazy_init_and_latching() {
     let x_sampler = current_x.clone();
 
     // Create a tween animating to 100.0 over 10s
-    let mut tween = Tween::to(move || x_sampler.get(), 100.0f32, Duration::from_secs(10))
-        .ease(Ease::Linear);
+    let mut tween =
+        Tween::to(move || x_sampler.get(), 100.0f32, Duration::from_secs(10)).ease(Ease::Linear);
 
     // Initial state: not yet latched
     assert!(!tween.is_initialized());
@@ -52,8 +52,12 @@ fn test_from_tween_lazy_init_and_latching() {
     let op_clone = current_opacity.clone();
 
     // Animate from 0.0 to whatever the target currently is (fade in to current)
-    let mut tween = Tween::from(move || *op_clone.read().unwrap(), 0.0f32, Duration::from_secs(4))
-        .ease(Ease::Linear);
+    let mut tween = Tween::from(
+        move || *op_clone.read().unwrap(),
+        0.0f32,
+        Duration::from_secs(4),
+    )
+    .ease(Ease::Linear);
 
     assert!(!tween.is_initialized());
     assert_eq!(tween.from_value(), Some(&0.0));

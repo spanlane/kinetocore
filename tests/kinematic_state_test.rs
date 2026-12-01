@@ -75,22 +75,16 @@ fn test_kinematic_sample_buffer_state_estimation() {
     let mut buffer = KinematicSampleBuffer::<16>::new();
 
     // Empty buffer returns None
-    assert!(buffer
-        .estimate_kinematic_state(
-            Duration::from_millis(100),
-            Duration::from_millis(200),
-            1.0
-        )
-        .is_none());
+    assert!(
+        buffer
+            .estimate_kinematic_state(Duration::from_millis(100), Duration::from_millis(200), 1.0)
+            .is_none()
+    );
 
     // Single sample returns None (needs at least 2 samples for velocity)
     buffer.push(10.0, Duration::from_millis(0));
     let single_state = buffer
-        .estimate_kinematic_state(
-            Duration::from_millis(100),
-            Duration::from_millis(200),
-            1.0
-        )
+        .estimate_kinematic_state(Duration::from_millis(100), Duration::from_millis(200), 1.0)
         .unwrap();
     assert_eq!(single_state.position, 10.0);
     assert_eq!(single_state.velocity, 0.0); // Not enough samples for velocity
@@ -101,11 +95,7 @@ fn test_kinematic_sample_buffer_state_estimation() {
     buffer.push(40.0, Duration::from_millis(30));
 
     let state = buffer
-        .estimate_kinematic_state(
-            Duration::from_millis(100),
-            Duration::from_millis(200),
-            1.0,
-        )
+        .estimate_kinematic_state(Duration::from_millis(100), Duration::from_millis(200), 1.0)
         .unwrap();
 
     assert_eq!(state.position, 40.0);
@@ -143,7 +133,8 @@ fn test_inertia_continuation_kinematic_state_sampling() {
     assert!((s_tau.velocity - expected_v).abs() < 1e-4);
 
     // Sample past duration: clamped to target at rest
-    let s_end = continuation.sample_kinematic_state(continuation.duration() + Duration::from_millis(100));
+    let s_end =
+        continuation.sample_kinematic_state(continuation.duration() + Duration::from_millis(100));
     assert_eq!(s_end.position, continuation.target());
     assert_eq!(s_end.velocity, 0.0);
 }
@@ -161,8 +152,14 @@ fn test_spring_kinematic_state_sampling() {
 
     // Sample at t = 100ms
     let s1 = spring.sample_kinematic_state(Duration::from_millis(100));
-    assert_eq!(s1.position, spring.sample_position(Duration::from_millis(100)));
-    assert_eq!(s1.velocity, spring.sample_velocity(Duration::from_millis(100)));
+    assert_eq!(
+        s1.position,
+        spring.sample_position(Duration::from_millis(100))
+    );
+    assert_eq!(
+        s1.velocity,
+        spring.sample_velocity(Duration::from_millis(100))
+    );
     assert_eq!(s1.timestamp, Duration::from_millis(100));
 }
 
@@ -195,14 +192,17 @@ fn test_clip_and_timeline_kinematic_state_sampling() {
     // Multi-track timeline sampling
     let mut builder = TimelineBuilder::new();
     builder.track::<f64>("x", |t| {
-        t.set(0.0, kinetocore::timeline::Position::Absolute(Duration::ZERO))
-            .from_to(
-                0.0,
-                200.0,
-                Duration::from_secs(2),
-                Ease::Linear,
-                kinetocore::timeline::Position::RecentEnd,
-            );
+        t.set(
+            0.0,
+            kinetocore::timeline::Position::Absolute(Duration::ZERO),
+        )
+        .from_to(
+            0.0,
+            200.0,
+            Duration::from_secs(2),
+            Ease::Linear,
+            kinetocore::timeline::Position::RecentEnd,
+        );
     });
 
     let compiled = builder.compile().unwrap();

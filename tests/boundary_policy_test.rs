@@ -32,7 +32,10 @@ fn test_boundary_policy_f64_explicit_initial() {
     assert_eq!(compiled.duration(), Duration::from_millis(5000));
 
     // 1. Pre-roll (t < 1.0s): holds initial value -10.0
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
+    assert_eq!(
+        track.boundary_at(Duration::ZERO),
+        Some(TrackBoundaryPolicy::HoldInitial)
+    );
     assert_eq!(track.sample_at(Duration::ZERO), -10.0);
     assert_eq!(
         track.boundary_at(Duration::from_millis(500)),
@@ -116,7 +119,10 @@ fn test_boundary_policy_f64_inferred_initial() {
     assert_eq!(track.initial_value(), &42.0);
 
     // Pre-roll (t < 0.5s)
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
+    assert_eq!(
+        track.boundary_at(Duration::ZERO),
+        Some(TrackBoundaryPolicy::HoldInitial)
+    );
     assert_eq!(track.sample_at(Duration::ZERO), 42.0);
     assert_eq!(track.sample_at(Duration::from_millis(250)), 42.0);
 
@@ -153,8 +159,14 @@ fn test_boundary_policy_array_vector_track() {
     let track = timeline.compiled().track::<[f32; 2]>("point").unwrap();
 
     // Pre-roll (t < 1s): returns [1.0, 2.0]
-    assert_eq!(track.boundary_at(Duration::ZERO), Some(TrackBoundaryPolicy::HoldInitial));
-    assert_eq!(timeline.sample_at::<[f32; 2]>("point", Duration::ZERO), Some([1.0, 2.0]));
+    assert_eq!(
+        track.boundary_at(Duration::ZERO),
+        Some(TrackBoundaryPolicy::HoldInitial)
+    );
+    assert_eq!(
+        timeline.sample_at::<[f32; 2]>("point", Duration::ZERO),
+        Some([1.0, 2.0])
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("point", Duration::from_millis(500)),
         Some([1.0, 2.0])
@@ -229,7 +241,10 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
     // At t = 0.5s:
     // "scalar" is in pre-roll -> 0.0
     // "coords" is in pre-roll -> [0.0, 0.0]
-    assert_eq!(timeline.sample_at::<f64>("scalar", Duration::from_millis(500)), Some(0.0));
+    assert_eq!(
+        timeline.sample_at::<f64>("scalar", Duration::from_millis(500)),
+        Some(0.0)
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("coords", Duration::from_millis(500)),
         Some([0.0, 0.0])
@@ -238,7 +253,10 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
     // At t = 2.0s:
     // "scalar" is at t = 2s in [1s, 3s] -> 150.0
     // "coords" is at start of keyframes [2s, 4s] -> [10.0, 20.0]
-    assert_eq!(timeline.sample_at::<f64>("scalar", Duration::from_secs(2)), Some(150.0));
+    assert_eq!(
+        timeline.sample_at::<f64>("scalar", Duration::from_secs(2)),
+        Some(150.0)
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("coords", Duration::from_secs(2)),
         Some([10.0, 20.0])
@@ -247,7 +265,10 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
     // At t = 3.0s:
     // "scalar" is at end of [1s, 3s] -> 200.0
     // "coords" is at midpoint of keyframes (offset 0.5) -> [50.0, 100.0]
-    assert_eq!(timeline.sample_at::<f64>("scalar", Duration::from_secs(3)), Some(200.0));
+    assert_eq!(
+        timeline.sample_at::<f64>("scalar", Duration::from_secs(3)),
+        Some(200.0)
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("coords", Duration::from_secs(3)),
         Some([50.0, 100.0])
@@ -256,7 +277,10 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
     // At t = 3.5s:
     // "scalar" is in post-roll (> 3s) -> holds 200.0
     // "coords" is at 3/4 progress -> [75.0, 150.0]
-    assert_eq!(timeline.sample_at::<f64>("scalar", Duration::from_millis(3500)), Some(200.0));
+    assert_eq!(
+        timeline.sample_at::<f64>("scalar", Duration::from_millis(3500)),
+        Some(200.0)
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("coords", Duration::from_millis(3500)),
         Some([75.0, 150.0])
@@ -264,7 +288,10 @@ fn test_concurrent_heterogeneous_tracks_boundary_sampling() {
 
     // At t = 5.0s:
     // Both are in post-roll
-    assert_eq!(timeline.sample_at::<f64>("scalar", Duration::from_secs(5)), Some(200.0));
+    assert_eq!(
+        timeline.sample_at::<f64>("scalar", Duration::from_secs(5)),
+        Some(200.0)
+    );
     assert_eq!(
         timeline.sample_at::<[f32; 2]>("coords", Duration::from_secs(5)),
         Some([100.0, 200.0])
@@ -340,4 +367,3 @@ fn test_physics_boundary_overdrag_elasticity_resistance() {
     let assoc = BoundaryPolicy::apply_overdrag(-200.0, min, max, elasticity);
     assert!((assoc - (-70.0)).abs() < 1e-9);
 }
-

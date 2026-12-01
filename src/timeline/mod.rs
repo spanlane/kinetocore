@@ -20,14 +20,14 @@ pub use builder::{TimelineBuilder, TrackBuilder};
 pub use clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 pub use compiled::{AnyCompiledTrack, CompiledTimeline, CompiledTrack};
 pub use error::TimelineError;
-pub use keyframe::{validate_keyframes, Keyframe};
+pub use keyframe::{Keyframe, validate_keyframes};
 pub use mutation::{
     ActiveOverlapPolicy, ClipId, ClipTarget, DynamicTimeline, InsertClipMutation,
     InsertSubTimelineMutation, RemoveClipMutation, RetargetClipMutation, TargetOwnershipHandoff,
     TimelineGraphMutator, TimelineMutation,
 };
 pub use position::{OffsetSign, Position, SignedDuration};
-pub use sampler::{sample_spring_clip, BoundaryPolicy, TrackBoundaryPolicy, TrackSampler};
+pub use sampler::{BoundaryPolicy, TrackBoundaryPolicy, TrackSampler, sample_spring_clip};
 pub use transport::{TimelineTransport, TransportState};
 pub use tree::{
     CompiledTimelineSnapshot, LabelPath, SubTimelineBuilder, SubTimelineNode, TimelineNode,
@@ -378,10 +378,7 @@ mod tests {
         );
 
         let err = builder.compile().unwrap_err();
-        assert_eq!(
-            err,
-            TimelineError::UnknownLabel("non_existent".to_string())
-        );
+        assert_eq!(err, TimelineError::UnknownLabel("non_existent".to_string()));
     }
 
     #[test]
@@ -512,7 +509,9 @@ mod tests {
                 Position::Absolute(Duration::from_secs(1)), // Abutting: start2 == end1 == 1.0s
             );
 
-        let compiled = builder.compile().expect("abutting clips must compile cleanly");
+        let compiled = builder
+            .compile()
+            .expect("abutting clips must compile cleanly");
         let track = compiled.track::<f64>("pos").unwrap();
         assert_eq!(track.clips().len(), 2);
         assert_eq!(track.clips()[0].end_time(), Duration::from_secs(1));

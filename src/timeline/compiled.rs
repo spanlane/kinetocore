@@ -29,7 +29,10 @@ pub trait AnyCompiledTrack: TrackSampler {
         None
     }
     /// Sample the instantaneous value at `time` as a type-erased `Arc<dyn Any + Send + Sync>`.
-    fn sample_boxed(&self, time: Duration) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+    fn sample_boxed(
+        &self,
+        time: Duration,
+    ) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
         let _ = time;
         None
     }
@@ -310,7 +313,10 @@ impl<T: Interpolate + Send + Sync + 'static> AnyCompiledTrack for CompiledTrack<
             .map(|track| track.sample_kinematic_state(time))
     }
 
-    fn sample_boxed(&self, time: Duration) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
+    fn sample_boxed(
+        &self,
+        time: Duration,
+    ) -> Option<std::sync::Arc<dyn std::any::Any + Send + Sync>> {
         let val = self.sample_at(time);
         Some(std::sync::Arc::new(val))
     }
@@ -371,7 +377,9 @@ impl CompiledTimeline {
     /// Query a type-erased [`TrackSampler`] by name.
     #[inline]
     pub fn track_sampler(&self, name: &str) -> Option<&dyn TrackSampler> {
-        self.tracks.get(name).map(|b| b.as_ref() as &dyn TrackSampler)
+        self.tracks
+            .get(name)
+            .map(|b| b.as_ref() as &dyn TrackSampler)
     }
 
     /// Query a strongly typed track by name.
@@ -425,11 +433,7 @@ impl CompiledTimeline {
 
     /// Sample instantaneous position and velocity $(x(t), v(t))$ for a track by name at timestamp `time`.
     #[inline]
-    pub fn sample_with_velocity_at(
-        &self,
-        name: &str,
-        time: Duration,
-    ) -> Option<(f64, f64)> {
+    pub fn sample_with_velocity_at(&self, name: &str, time: Duration) -> Option<(f64, f64)> {
         self.sample_kinematic_state(name, time)
             .map(|s| (s.position, s.velocity))
     }

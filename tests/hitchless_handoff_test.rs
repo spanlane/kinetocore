@@ -3,9 +3,9 @@
 use std::time::Duration;
 
 use kinetocore::physics::{
-    handoff_to_inertia, handoff_to_inertia_snapped, handoff_to_inertia_with_target,
-    handoff_to_spring, handoff_to_spring_clip, InertiaConfig, KinematicSampleBuffer,
-    KinematicState, SnapPolicy,
+    InertiaConfig, KinematicSampleBuffer, KinematicState, SnapPolicy, handoff_to_inertia,
+    handoff_to_inertia_snapped, handoff_to_inertia_with_target, handoff_to_spring,
+    handoff_to_spring_clip,
 };
 use kinetocore::spring::SpringConfig;
 use kinetocore::timeline::SpringClipEnd;
@@ -20,11 +20,7 @@ fn test_hitchless_handoff_to_inertia_c1_continuity() {
     buffer.push(160.0, Duration::from_millis(48)); // dx = 20px / 16ms = 1250 px/s
 
     let release_state = buffer
-        .estimate_kinematic_state(
-            Duration::from_millis(100),
-            Duration::from_millis(200),
-            1.0,
-        )
+        .estimate_kinematic_state(Duration::from_millis(100), Duration::from_millis(200), 1.0)
         .expect("buffer should produce valid state");
 
     assert_eq!(release_state.position, 160.0);

@@ -5,7 +5,7 @@ use std::time::Duration;
 use crate::physics::inertia::{InertiaConfig, InertiaContinuation};
 use crate::physics::snap::SnapPolicy;
 use crate::physics::state::KinematicState;
-use crate::spring::{estimate_settle_duration, Spring, SpringConfig, SpringError};
+use crate::spring::{Spring, SpringConfig, SpringError, estimate_settle_duration};
 use crate::timeline::clip::{Clip, SpringClipEnd};
 
 /// Formal interruption policy dictating how an active motion or timeline is handled when interrupted.
@@ -46,10 +46,7 @@ impl InterruptionPolicy {
 /// Projects natural resting target $x_{\infty} = x_0 + v_0 \tau$.
 /// At continuation start ($t = 0$), $x(0) = \text{state.position}$ and $v(0) = \text{state.velocity}$.
 #[inline]
-pub fn handoff_to_inertia(
-    state: &KinematicState,
-    config: InertiaConfig,
-) -> InertiaContinuation {
+pub fn handoff_to_inertia(state: &KinematicState, config: InertiaConfig) -> InertiaContinuation {
     InertiaContinuation::new(state.position, state.velocity, config)
 }
 

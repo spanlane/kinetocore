@@ -19,7 +19,11 @@ impl<T: Interpolate> Keyframe<T> {
     /// Create a new keyframe with explicit offset, target value, and easing curve.
     #[inline]
     pub fn new(offset: f32, value: T, ease: Ease) -> Self {
-        Self { offset, value, ease }
+        Self {
+            offset,
+            value,
+            ease,
+        }
     }
 
     /// Create a keyframe with linear easing.
@@ -65,7 +69,10 @@ pub fn validate_keyframes<T: Interpolate>(keyframes: &[Keyframe<T>]) -> Result<(
         if curr.offset >= next.offset {
             return Err(TimelineError::InvalidKeyframe(format!(
                 "keyframes must be strictly monotonic: keyframe[{}] offset ({}) >= keyframe[{}] offset ({})",
-                i, curr.offset, i + 1, next.offset
+                i,
+                curr.offset,
+                i + 1,
+                next.offset
             )));
         }
     }

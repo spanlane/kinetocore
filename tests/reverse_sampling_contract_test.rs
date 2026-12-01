@@ -92,10 +92,16 @@ fn test_reverse_keyframes_multi_segment_symmetry() {
     let dt = Duration::from_millis(100);
     let mut trajectory = Vec::new();
     while !timeline.is_completed() {
-        trajectory.push((timeline.time(), timeline.sample::<f64>("trajectory").unwrap()));
+        trajectory.push((
+            timeline.time(),
+            timeline.sample::<f64>("trajectory").unwrap(),
+        ));
         timeline.step(dt);
     }
-    trajectory.push((timeline.time(), timeline.sample::<f64>("trajectory").unwrap()));
+    trajectory.push((
+        timeline.time(),
+        timeline.sample::<f64>("trajectory").unwrap(),
+    ));
 
     assert_eq!(timeline.time(), Duration::from_secs(10));
     assert!((timeline.sample::<f64>("trajectory").unwrap() - 80.0).abs() < EPSILON);
@@ -190,8 +196,7 @@ fn test_reverse_interspersed_sets_and_tweens() {
 
 #[test]
 fn test_standalone_tween_reverse_clock_algebra() {
-    let mut tween =
-        Tween::from_to(0.0f64, 100.0f64, Duration::from_secs(4)).ease(Ease::QuadInOut);
+    let mut tween = Tween::from_to(0.0f64, 100.0f64, Duration::from_secs(4)).ease(Ease::QuadInOut);
 
     // Step forward 2 seconds (halfway)
     let (val, state) = tween.step(Duration::from_secs(2));
@@ -345,5 +350,3 @@ fn test_reverse_yoyo_repeat_schedules() {
     assert!((timeline.sample::<f64>("val").unwrap() - 0.0).abs() < 1e-4);
     assert!(timeline.is_completed());
 }
-
-

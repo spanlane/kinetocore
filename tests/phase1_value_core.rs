@@ -50,8 +50,7 @@ fn test_set_immediate_semantics() {
 
 #[test]
 fn test_from_to_sample_points() {
-    let mut tween = Tween::from_to(0.0f32, 100.0f32, Duration::from_secs(10))
-        .ease(Ease::Linear);
+    let mut tween = Tween::from_to(0.0f32, 100.0f32, Duration::from_secs(10)).ease(Ease::Linear);
 
     let sample_points = [
         (Duration::from_secs(0), 0.0f32),
@@ -137,8 +136,7 @@ fn test_mirrored_yoyo_correctness() {
 
 #[test]
 fn test_seek_and_reverse_behavior() {
-    let mut tween = Tween::from_to(0.0f32, 50.0f32, Duration::from_secs(5))
-        .ease(Ease::Linear);
+    let mut tween = Tween::from_to(0.0f32, 50.0f32, Duration::from_secs(5)).ease(Ease::Linear);
 
     // Seek directly to 4s (80% = 40.0)
     let val = tween.seek(Duration::from_secs(4));

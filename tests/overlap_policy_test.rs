@@ -209,7 +209,9 @@ fn test_apply_at_current_time_splicing_into_relative_track_sequence() {
         ActiveOverlapPolicy::ApplyAtCurrentTime,
     ));
 
-    let (new_snap, _) = timeline.mutate(splice_mutation).expect("splice into sequence");
+    let (new_snap, _) = timeline
+        .mutate(splice_mutation)
+        .expect("splice into sequence");
     assert_eq!(new_snap.epoch(), 2);
 
     // C0 continuity at t = 800ms
@@ -227,4 +229,3 @@ fn test_apply_at_current_time_splicing_into_relative_track_sequence() {
     let val_at_1700: f64 = timeline.sample("pos").unwrap();
     assert!((val_at_1700 - 0.0).abs() < 1e-5);
 }
-

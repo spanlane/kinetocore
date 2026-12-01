@@ -198,7 +198,8 @@ fn test_scrubber_progress_exact_roundtrip() {
         timeline.set_progress(p);
         assert!((timeline.progress() - p).abs() < 1e-6);
 
-        let expected_time_nanos = (Duration::from_secs(10).as_nanos() as f64 * p as f64).round() as u64;
+        let expected_time_nanos =
+            (Duration::from_secs(10).as_nanos() as f64 * p as f64).round() as u64;
         assert_eq!(timeline.time(), Duration::from_nanos(expected_time_nanos));
 
         let expected_val = 200.0 * (p as f64);

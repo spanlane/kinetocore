@@ -7,13 +7,13 @@ pub mod interruption;
 pub mod snap;
 pub mod state;
 
-pub use boundary::{apply_overdrag, BoundaryPolicy};
+pub use boundary::{BoundaryPolicy, apply_overdrag};
 pub use buffer::KinematicSampleBuffer;
 pub use inertia::{InertiaConfig, InertiaContinuation};
 pub use interruption::{
-    handoff_to_inertia, handoff_to_inertia_snapped, handoff_to_inertia_with_target,
-    handoff_to_spring, handoff_to_spring_clip, interrupt_inertia, interrupt_spring,
-    InterruptionOutcome, InterruptionPolicy,
+    InterruptionOutcome, InterruptionPolicy, handoff_to_inertia, handoff_to_inertia_snapped,
+    handoff_to_inertia_with_target, handoff_to_spring, handoff_to_spring_clip, interrupt_inertia,
+    interrupt_spring,
 };
 pub use snap::SnapPolicy;
 pub use state::KinematicState;

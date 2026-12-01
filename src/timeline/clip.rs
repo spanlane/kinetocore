@@ -227,13 +227,11 @@ impl<T: Interpolate> Clip<T> {
             ClipKind::Spanned(SpannedClipKind::Tween { from, .. }) => from.clone(),
             ClipKind::Spanned(SpannedClipKind::Hold { value }) => value.clone(),
             ClipKind::Spanned(SpannedClipKind::Spring { from, .. }) => from.clone(),
-            ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => {
-                keyframes
-                    .first()
-                    .expect("keyframe sequence must contain at least one keyframe")
-                    .value
-                    .clone()
-            }
+            ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => keyframes
+                .first()
+                .expect("keyframe sequence must contain at least one keyframe")
+                .value
+                .clone(),
         }
     }
 
@@ -244,13 +242,11 @@ impl<T: Interpolate> Clip<T> {
             ClipKind::Spanned(SpannedClipKind::Tween { to, .. }) => to.clone(),
             ClipKind::Spanned(SpannedClipKind::Hold { value }) => value.clone(),
             ClipKind::Spanned(SpannedClipKind::Spring { to, .. }) => to.clone(),
-            ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => {
-                keyframes
-                    .last()
-                    .expect("keyframe sequence must contain at least one keyframe")
-                    .value
-                    .clone()
-            }
+            ClipKind::Spanned(SpannedClipKind::Keyframes { keyframes }) => keyframes
+                .last()
+                .expect("keyframe sequence must contain at least one keyframe")
+                .value
+                .clone(),
         }
     }
 
@@ -259,7 +255,9 @@ impl<T: Interpolate> Clip<T> {
         match &self.kind {
             ClipKind::Instant(InstantClipKind::Set { value }) => value.clone(),
             ClipKind::Spanned(SpannedClipKind::Hold { value }) => value.clone(),
-            ClipKind::Spanned(SpannedClipKind::Spring { from, to, config, .. }) => {
+            ClipKind::Spanned(SpannedClipKind::Spring {
+                from, to, config, ..
+            }) => {
                 if self.duration.is_zero() || time <= self.start_time {
                     return from.clone();
                 }
@@ -328,10 +326,7 @@ impl Clip<f64> {
             ClipKind::Instant(InstantClipKind::Set { value }) => (*value, 0.0),
             ClipKind::Spanned(SpannedClipKind::Hold { value }) => (*value, 0.0),
             ClipKind::Spanned(SpannedClipKind::Spring {
-                from,
-                to,
-                config,
-                ..
+                from, to, config, ..
             }) => {
                 if self.duration.is_zero() || time <= self.start_time {
                     return (*from, 0.0);
@@ -341,7 +336,9 @@ impl Clip<f64> {
                 }
                 let local_t = time - self.start_time;
                 let (pos_ratio, vel_ratio) =
-                    crate::timeline::sampler::sample_spring_clip_ratio_with_velocity(config, local_t);
+                    crate::timeline::sampler::sample_spring_clip_ratio_with_velocity(
+                        config, local_t,
+                    );
                 let pos = from + (to - from) * pos_ratio;
                 let vel = (to - from) * vel_ratio;
                 (pos, vel)
@@ -420,7 +417,6 @@ impl Clip<f64> {
         crate::physics::state::KinematicState::new(pos, vel, time)
     }
 }
-
 
 #[cfg(test)]
 mod tests {

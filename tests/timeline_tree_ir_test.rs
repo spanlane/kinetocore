@@ -1,10 +1,10 @@
 //! Integration tests for hierarchical authoring intermediate representation (TimelineTreeIr).
 
-use std::time::Duration;
 use kinetocore::ease::Ease;
 use kinetocore::timeline::error::TimelineError;
 use kinetocore::timeline::position::Position;
 use kinetocore::timeline::tree::{TimelineNode, TimelineTreeBuilder};
+use std::time::Duration;
 
 #[test]
 fn test_tree_ir_construction_and_structural_integrity() {
@@ -16,21 +16,29 @@ fn test_tree_ir_construction_and_structural_integrity() {
         t.tween(1.0, Duration::from_millis(500), Ease::Linear);
     });
 
-    builder.sub_timeline("nested_1", Position::Absolute(Duration::from_millis(200)), |sub1| {
-        sub1.set_time_scale(1.25).unwrap();
-        sub1.add_label("cue_1", Position::Absolute(Duration::from_millis(80)));
+    builder.sub_timeline(
+        "nested_1",
+        Position::Absolute(Duration::from_millis(200)),
+        |sub1| {
+            sub1.set_time_scale(1.25).unwrap();
+            sub1.add_label("cue_1", Position::Absolute(Duration::from_millis(80)));
 
-        sub1.track("sub_track_1", 10.0f64, |t| {
-            t.tween(20.0, Duration::from_millis(400), Ease::Linear);
-        });
-
-        sub1.sub_timeline("nested_2", Position::Absolute(Duration::from_millis(100)), |sub2| {
-            sub2.set_time_scale(2.0).unwrap();
-            sub2.track("deep_track", [1.0f32, 0.0, 0.0], |t| {
-                t.tween([0.0, 1.0, 0.0], Duration::from_millis(200), Ease::Linear);
+            sub1.track("sub_track_1", 10.0f64, |t| {
+                t.tween(20.0, Duration::from_millis(400), Ease::Linear);
             });
-        });
-    });
+
+            sub1.sub_timeline(
+                "nested_2",
+                Position::Absolute(Duration::from_millis(100)),
+                |sub2| {
+                    sub2.set_time_scale(2.0).unwrap();
+                    sub2.track("deep_track", [1.0f32, 0.0, 0.0], |t| {
+                        t.tween([0.0, 1.0, 0.0], Duration::from_millis(200), Ease::Linear);
+                    });
+                },
+            );
+        },
+    );
 
     let ir = builder.build_ir().expect("IR build succeeds");
 
@@ -75,7 +83,10 @@ fn test_tree_ir_rejects_invalid_time_scale_deep_in_hierarchy() {
             // Force invalid time_scale directly on node
             let sub = c.sub_timeline("deep", Position::Absolute(Duration::ZERO), |_| {});
             // Verify that set_time_scale rejects <= 0.0
-            assert!(matches!(sub.set_time_scale(0.0), Err(TimelineError::InvalidTimeScale(_))));
+            assert!(matches!(
+                sub.set_time_scale(0.0),
+                Err(TimelineError::InvalidTimeScale(_))
+            ));
         });
     });
 }

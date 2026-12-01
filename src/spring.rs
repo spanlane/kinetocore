@@ -93,9 +93,18 @@ pub enum SpringError {
 impl std::fmt::Display for SpringError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidMass(m) => write!(f, "Invalid spring mass {m}: must be strictly positive (> 0.0)"),
-            Self::InvalidStiffness(k) => write!(f, "Invalid spring stiffness {k}: must be strictly positive (> 0.0)"),
-            Self::InvalidDamping(c) => write!(f, "Invalid spring damping {c}: must be non-negative (>= 0.0)"),
+            Self::InvalidMass(m) => write!(
+                f,
+                "Invalid spring mass {m}: must be strictly positive (> 0.0)"
+            ),
+            Self::InvalidStiffness(k) => write!(
+                f,
+                "Invalid spring stiffness {k}: must be strictly positive (> 0.0)"
+            ),
+            Self::InvalidDamping(c) => write!(
+                f,
+                "Invalid spring damping {c}: must be non-negative (>= 0.0)"
+            ),
         }
     }
 }
@@ -267,7 +276,8 @@ impl Spring {
                 let sin_term = (wd * t).sin();
 
                 let y = e_term * (y0 * cos_term + ((v0 + zeta * w0 * y0) / wd) * sin_term);
-                let v = e_term * (v0 * cos_term - ((w0 * w0 * y0 + zeta * w0 * v0) / wd) * sin_term);
+                let v =
+                    e_term * (v0 * cos_term - ((w0 * w0 * y0 + zeta * w0 * v0) / wd) * sin_term);
                 (y, v)
             }
             DampingRegime::CriticallyDamped => {
@@ -286,7 +296,9 @@ impl Spring {
                 let sinh_term = (wd_prime * t).sinh();
 
                 let y = e_term * (c1 * cosh_term + c2 * sinh_term);
-                let v = e_term * ((c2 * wd_prime - zeta * w0 * c1) * cosh_term + (c1 * wd_prime - zeta * w0 * c2) * sinh_term);
+                let v = e_term
+                    * ((c2 * wd_prime - zeta * w0 * c1) * cosh_term
+                        + (c1 * wd_prime - zeta * w0 * c2) * sinh_term);
                 (y, v)
             }
         };
@@ -490,7 +502,11 @@ fn estimate_underdamped(w0: f64, zeta: f64, y0: f64, v0: f64, eps_p: f64, eps_v:
             k -= 1;
             t_peak = (phi_y + psi + (k as f64) * std::f64::consts::PI) / wd;
         }
-        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd).0.abs() > eps_p {
+        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd)
+            .0
+            .abs()
+            > eps_p
+        {
             k += 1;
             t_peak = (phi_y + psi + (k as f64) * std::f64::consts::PI) / wd;
         }
@@ -567,7 +583,11 @@ fn estimate_underdamped(w0: f64, zeta: f64, y0: f64, v0: f64, eps_p: f64, eps_v:
             k -= 1;
             t_peak = (phi_v + psi + (k as f64) * std::f64::consts::PI) / wd;
         }
-        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd).1.abs() > eps_v {
+        while sample_underdamped(w0, zeta, wd, y0, v0, t_peak + std::f64::consts::PI / wd)
+            .1
+            .abs()
+            > eps_v
+        {
             k += 1;
             t_peak = (phi_v + psi + (k as f64) * std::f64::consts::PI) / wd;
         }
@@ -639,8 +659,16 @@ fn estimate_critically_damped(w0: f64, y0: f64, v0: f64, eps_p: f64, eps_v: f64)
     let k_y = c1.abs() + c2.abs() / (beta * std::f64::consts::E);
     let k_v = v0.abs() + (w0 * c2).abs() / (beta * std::f64::consts::E);
 
-    let t_y_bound = if k_y > eps_p { (k_y / eps_p).ln() / beta } else { 0.0 };
-    let t_v_bound = if k_v > eps_v { (k_v / eps_v).ln() / beta } else { 0.0 };
+    let t_y_bound = if k_y > eps_p {
+        (k_y / eps_p).ln() / beta
+    } else {
+        0.0
+    };
+    let t_v_bound = if k_v > eps_v {
+        (k_v / eps_v).ln() / beta
+    } else {
+        0.0
+    };
     let mut t_bound = t_y_bound.max(t_v_bound);
 
     let mut pts = vec![0.0];
@@ -704,7 +732,9 @@ fn sample_overdamped(w0: f64, zeta: f64, y0: f64, v0: f64, t: f64) -> (f64, f64)
     let sinh_term = (wd_prime * t).sinh();
 
     let y = e_term * (c1 * cosh_term + c2 * sinh_term);
-    let v = e_term * ((c2 * wd_prime - zeta * w0 * c1) * cosh_term + (c1 * wd_prime - zeta * w0 * c2) * sinh_term);
+    let v = e_term
+        * ((c2 * wd_prime - zeta * w0 * c1) * cosh_term
+            + (c1 * wd_prime - zeta * w0 * c2) * sinh_term);
     (y, v)
 }
 
@@ -719,8 +749,16 @@ fn estimate_overdamped(w0: f64, zeta: f64, y0: f64, v0: f64, eps_p: f64, eps_v: 
     let k_y = c1.abs() + c2.abs();
     let k_v = (gamma1 * c1).abs() + (gamma2 * c2).abs();
 
-    let t_y_bound = if k_y > eps_p { (k_y / eps_p).ln() / gamma1 } else { 0.0 };
-    let t_v_bound = if k_v > eps_v { (k_v / eps_v).ln() / gamma1 } else { 0.0 };
+    let t_y_bound = if k_y > eps_p {
+        (k_y / eps_p).ln() / gamma1
+    } else {
+        0.0
+    };
+    let t_v_bound = if k_v > eps_v {
+        (k_v / eps_v).ln() / gamma1
+    } else {
+        0.0
+    };
     let mut t_bound = t_y_bound.max(t_v_bound);
 
     let mut pts = vec![0.0];
@@ -781,11 +819,26 @@ mod tests {
     #[test]
     fn test_config_validation() {
         assert!(SpringConfig::new(1.0, 100.0, 10.0).is_ok());
-        assert_eq!(SpringConfig::new(0.0, 100.0, 10.0), Err(SpringError::InvalidMass(0.0)));
-        assert_eq!(SpringConfig::new(-1.0, 100.0, 10.0), Err(SpringError::InvalidMass(-1.0)));
-        assert_eq!(SpringConfig::new(1.0, 0.0, 10.0), Err(SpringError::InvalidStiffness(0.0)));
-        assert_eq!(SpringConfig::new(1.0, -10.0, 10.0), Err(SpringError::InvalidStiffness(-10.0)));
-        assert_eq!(SpringConfig::new(1.0, 100.0, -0.1), Err(SpringError::InvalidDamping(-0.1)));
+        assert_eq!(
+            SpringConfig::new(0.0, 100.0, 10.0),
+            Err(SpringError::InvalidMass(0.0))
+        );
+        assert_eq!(
+            SpringConfig::new(-1.0, 100.0, 10.0),
+            Err(SpringError::InvalidMass(-1.0))
+        );
+        assert_eq!(
+            SpringConfig::new(1.0, 0.0, 10.0),
+            Err(SpringError::InvalidStiffness(0.0))
+        );
+        assert_eq!(
+            SpringConfig::new(1.0, -10.0, 10.0),
+            Err(SpringError::InvalidStiffness(-10.0))
+        );
+        assert_eq!(
+            SpringConfig::new(1.0, 100.0, -0.1),
+            Err(SpringError::InvalidDamping(-0.1))
+        );
     }
 
     #[test]
@@ -815,7 +868,10 @@ mod tests {
                 max_pos = pos;
             }
         }
-        assert!(max_pos > 100.0, "Underdamped spring should overshoot target 100.0 (got max {max_pos})");
+        assert!(
+            max_pos > 100.0,
+            "Underdamped spring should overshoot target 100.0 (got max {max_pos})"
+        );
         Ok(())
     }
 
@@ -831,8 +887,14 @@ mod tests {
         for i in 1..=100 {
             let t = Duration::from_secs_f64(i as f64 * 0.01);
             let pos = spring.sample_position(t);
-            assert!(pos >= prev_pos, "Critically damped spring should not oscillate/decrease once moving forward");
-            assert!(pos <= 100.0 + 1e-5, "Critically damped spring should not overshoot");
+            assert!(
+                pos >= prev_pos,
+                "Critically damped spring should not oscillate/decrease once moving forward"
+            );
+            assert!(
+                pos <= 100.0 + 1e-5,
+                "Critically damped spring should not overshoot"
+            );
             prev_pos = pos;
         }
         Ok(())
@@ -917,7 +979,7 @@ mod tests {
     #[test]
     fn test_consecutive_retargeting() -> Result<(), SpringError> {
         let mut spring = Spring::new(SpringConfig::DEFAULT, 0.0, 100.0, 0.0)?;
-        
+
         let targets = [50.0, 200.0, 0.0, 150.0];
         let mut current_t = Duration::ZERO;
 
@@ -989,5 +1051,3 @@ mod tests {
         Ok(())
     }
 }
-
-

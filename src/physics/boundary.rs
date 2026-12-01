@@ -87,7 +87,11 @@ impl BoundaryPolicy {
         match self {
             Self::None => pos,
             Self::Clamp { min, max } | Self::Bounce { min, max, .. } => {
-                let (lo, hi) = if min <= max { (*min, *max) } else { (*max, *min) };
+                let (lo, hi) = if min <= max {
+                    (*min, *max)
+                } else {
+                    (*max, *min)
+                };
                 pos.clamp(lo, hi)
             }
         }
@@ -98,7 +102,11 @@ impl BoundaryPolicy {
         match self {
             Self::None => None,
             Self::Clamp { min, max } | Self::Bounce { min, max, .. } => {
-                let (lo, hi) = if min <= max { (*min, *max) } else { (*max, *min) };
+                let (lo, hi) = if min <= max {
+                    (*min, *max)
+                } else {
+                    (*max, *min)
+                };
                 Some((lo, hi))
             }
         }

@@ -11,7 +11,7 @@ use crate::spring::SpringConfig;
 use crate::timeline::clip::{Clip, ClipKind, InstantClipKind, SpannedClipKind, SpringClipEnd};
 use crate::timeline::compiled::{AnyCompiledTrack, CompiledTimeline, CompiledTrack};
 use crate::timeline::error::TimelineError;
-use crate::timeline::keyframe::{validate_keyframes, Keyframe};
+use crate::timeline::keyframe::{Keyframe, validate_keyframes};
 use crate::timeline::position::Position;
 
 /// Type-erased authoring representation of a timeline clip.
@@ -169,17 +169,20 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedClipAuthoring for TypedClipAu
                     SpannedClipKind::Spring { config, .. } => {
                         if config.mass <= 0.0 || config.mass.is_nan() {
                             return Err(TimelineError::InvalidPosition(format!(
-                                "invalid spring mass: {}", config.mass
+                                "invalid spring mass: {}",
+                                config.mass
                             )));
                         }
                         if config.stiffness <= 0.0 || config.stiffness.is_nan() {
                             return Err(TimelineError::InvalidPosition(format!(
-                                "invalid spring stiffness: {}", config.stiffness
+                                "invalid spring stiffness: {}",
+                                config.stiffness
                             )));
                         }
                         if config.damping < 0.0 || config.damping.is_nan() {
                             return Err(TimelineError::InvalidPosition(format!(
-                                "invalid spring damping: {}", config.damping
+                                "invalid spring damping: {}",
+                                config.damping
                             )));
                         }
                     }
@@ -326,12 +329,11 @@ impl<T: Interpolate + Send + Sync + 'static> ErasedTrackBuilder for TypedTrackBu
 
         let initial_value = match self.initial_value {
             Some(v) => v,
-            None => {
-                self.clips
-                    .first()
-                    .map(|c| c.start_value())
-                    .ok_or(TimelineError::EmptyTimeline)?
-            }
+            None => self
+                .clips
+                .first()
+                .map(|c| c.start_value())
+                .ok_or(TimelineError::EmptyTimeline)?,
         };
 
         let compiled = CompiledTrack::new(self.name, initial_value, self.clips, track_duration);
@@ -431,12 +433,7 @@ impl TimelineBuilder {
         duration: Duration,
         kind: ClipKind<T>,
     ) -> &mut Self {
-        let authoring = TypedClipAuthoring::new(
-            track,
-            position.into(),
-            duration,
-            kind,
-        );
+        let authoring = TypedClipAuthoring::new(track, position.into(), duration, kind);
         self.commands
             .push(AuthoringCommand::Clip(Box::new(authoring)));
         self
@@ -602,12 +599,8 @@ impl TimelineBuilder {
         for cmd in self.commands {
             match cmd {
                 AuthoringCommand::Label { name, position } => {
-                    let label_time = resolve_position(
-                        &position,
-                        &labels,
-                        recent_clip,
-                        timeline_duration,
-                    )?;
+                    let label_time =
+                        resolve_position(&position, &labels, recent_clip, timeline_duration)?;
                     labels.insert(name, label_time);
                     if label_time > timeline_duration {
                         timeline_duration = label_time;
@@ -621,12 +614,8 @@ impl TimelineBuilder {
                     let position = authoring_clip.position().clone();
                     let duration = authoring_clip.duration();
 
-                    let start_time = resolve_position(
-                        &position,
-                        &labels,
-                        recent_clip,
-                        timeline_duration,
-                    )?;
+                    let start_time =
+                        resolve_position(&position, &labels, recent_clip, timeline_duration)?;
                     let end_time = start_time + duration;
 
                     recent_clip = Some((start_time, duration));
@@ -634,7 +623,9 @@ impl TimelineBuilder {
                         timeline_duration = end_time;
                     }
 
-                    let current_track_dur = track_durations.entry(track_name.clone()).or_insert(Duration::ZERO);
+                    let current_track_dur = track_durations
+                        .entry(track_name.clone())
+                        .or_insert(Duration::ZERO);
                     if end_time > *current_track_dur {
                         *current_track_dur = end_time;
                     }
@@ -687,7 +678,10 @@ impl TimelineBuilder {
 
         let mut compiled_tracks: HashMap<String, Box<dyn AnyCompiledTrack>> = HashMap::new();
         for (name, builder) in track_builders {
-            let dur = track_durations.get(&name).copied().unwrap_or(Duration::ZERO);
+            let dur = track_durations
+                .get(&name)
+                .copied()
+                .unwrap_or(Duration::ZERO);
             let compiled = builder.compile_track(dur)?;
             compiled_tracks.insert(name, compiled);
         }
@@ -728,7 +722,8 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
     /// Explicitly set an initial value for this track.
     pub fn initial_value(&mut self, value: T) -> &mut Self {
         self.last_value = Some(value.clone());
-        self.builder.set_initial_value(self.track_name.clone(), value);
+        self.builder
+            .set_initial_value(self.track_name.clone(), value);
         self
     }
 
@@ -791,12 +786,7 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
     }
 
     /// Add an analytical chained `Spring` clip to `to` with custom `config` and `end_policy`.
-    pub fn spring(
-        &mut self,
-        to: T,
-        config: SpringConfig,
-        end_policy: SpringClipEnd,
-    ) -> &mut Self {
+    pub fn spring(&mut self, to: T, config: SpringConfig, end_policy: SpringClipEnd) -> &mut Self {
         let from = self.last_value.clone().unwrap_or_else(|| to.clone());
         self.last_value = Some(to.clone());
         let pos = if self.has_clips {
@@ -805,14 +795,8 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
             Position::Absolute(Duration::ZERO)
         };
         self.has_clips = true;
-        self.builder.spring(
-            self.track_name.clone(),
-            from,
-            to,
-            config,
-            end_policy,
-            pos,
-        );
+        self.builder
+            .spring(self.track_name.clone(), from, to, config, end_policy, pos);
         self
     }
 
@@ -866,7 +850,8 @@ impl<'a, T: Interpolate + Send + Sync + 'static> TrackBuilder<'a, T> {
     ) -> &mut Self {
         self.last_value = Some(value.clone());
         self.has_clips = true;
-        self.builder.hold(self.track_name.clone(), value, duration, position);
+        self.builder
+            .hold(self.track_name.clone(), value, duration, position);
         self
     }
 
@@ -915,9 +900,7 @@ pub(crate) fn resolve_position(
             Ok(start)
         }
         Position::RecentEnd => {
-            let end = recent_clip
-                .map(|(s, d)| s + d)
-                .unwrap_or(timeline_duration);
+            let end = recent_clip.map(|(s, d)| s + d).unwrap_or(timeline_duration);
             Ok(end)
         }
         Position::RecentStartOffset(signed) => {
@@ -925,9 +908,7 @@ pub(crate) fn resolve_position(
             Ok(signed.apply_to(start))
         }
         Position::RecentEndOffset(signed) => {
-            let end = recent_clip
-                .map(|(s, d)| s + d)
-                .unwrap_or(timeline_duration);
+            let end = recent_clip.map(|(s, d)| s + d).unwrap_or(timeline_duration);
             Ok(signed.apply_to(end))
         }
         Position::Label(name) => labels
