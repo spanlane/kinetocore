@@ -4,11 +4,14 @@ version = "0.3.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/techton7/kinetocore"
+homepage = "https://github.com/techton7/kinetocore"
+documentation = "https://docs.rs/kinetocore"
 authors = ["Techton <contact@techton.io>"]
 description = "Pure Rust, framework-agnostic physics and multi-track timeline motion engine."
 readme = "README.md"
 keywords = ["animation", "motion", "physics", "timeline", "spring"]
 categories = ["gui", "visualization", "multimedia", "mathematics"]
+exclude = [".github/**", "release-plz.toml"]
 
 [dependencies]
 easer = "0.3.0"
