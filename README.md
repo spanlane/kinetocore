@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/techton7/kinetocore/main/assets/icon.svg" alt="kinetocore logo" width="160" height="160" />
+  <img src="https://raw.githubusercontent.com/spanlane/kinetocore/main/assets/icon.svg" alt="kinetocore logo" width="160" height="160" />
 </p>
 
 <h1 align="center">kinetocore</h1>
@@ -11,12 +11,12 @@
 <p align="center">
   <a href="https://crates.io/crates/kinetocore"><img src="https://img.shields.io/crates/v/kinetocore.svg" alt="Crates.io" /></a>
   <a href="https://docs.rs/kinetocore"><img src="https://docs.rs/kinetocore/badge.svg" alt="docs.rs" /></a>
-  <a href="https://github.com/techton7/kinetocore/blob/main/LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License" /></a>
+  <a href="https://github.com/spanlane/kinetocore/blob/main/LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License" /></a>
 </p>
 
 ---
 
-**Kinetocore** is a headless, universal motion and timeline sequencing engine written in pure Rust with **zero UI framework dependencies**. It powers deterministic tweens, analytical spring physics, gesture inertia/handoff, and multi-track timelines across WGPU viewports, Dioxus applications (via [`kinetoxus`](https://github.com/techton7/kinetoxus)), and headless Rust pipelines.
+**Kinetocore** is a headless, universal motion and timeline sequencing engine written in pure Rust with **zero UI framework dependencies**. It powers deterministic tweens, analytical spring physics, gesture inertia/handoff, and multi-track timelines across WGPU viewports, Dioxus applications (via [`kinetoxus`](https://github.com/spanlane/kinetoxus)), and headless Rust pipelines.
 
 ## Features
 
@@ -55,13 +55,13 @@ fn main() {
 
 ## Ecosystem
 
-- [`kinetoxus`](https://github.com/techton7/kinetoxus): Dioxus-facing motion hooks (`use_motion`, `use_spring`, `use_timeline`, `use_gesture_continuation`) and signal/handle target adapters built on `kinetocore`.
+- [`kinetoxus`](https://github.com/spanlane/kinetoxus): Dioxus-facing motion hooks (`use_motion`, `use_spring`, `use_timeline`, `use_gesture_continuation`) and signal/handle target adapters built on `kinetocore`.
 
 ## License
 
 Dual-licensed under either of:
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/techton7/kinetocore/blob/main/LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT License ([LICENSE-MIT](https://github.com/techton7/kinetocore/blob/main/LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/spanlane/kinetocore/blob/main/LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
+- MIT License ([LICENSE-MIT](https://github.com/spanlane/kinetocore/blob/main/LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
 
 at your option.
