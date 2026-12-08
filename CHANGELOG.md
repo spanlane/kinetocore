@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/spanlane/kinetocore/compare/v0.3.0...v0.3.1) - 2026-12-08
+
+### Other
+
+- migrate metadata and workflows from techton to spanlane
+- *(readme)* add icon header, update physics/timeline docs, and remove ephemeral notes
+- apply rustfmt across src and tests
+
 ## [0.3.0] - 2026-10-14
 
 ### Added
